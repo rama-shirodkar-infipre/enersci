@@ -13,7 +13,6 @@ function getPageTypeFromUrl($currentUrl)
 $pageMapping = [
     'sign-in' => 'static/sign-in',
     'logout' => 'static/logout',
-    'support' => 'static/support',
     'delete-accounts' => 'static/delete-accounts',
     'privacy-policy' => 'static/privacy-policy',
     'terms-and-conditions' => 'static/terms-and-conditions',
@@ -21,8 +20,23 @@ $pageMapping = [
     'change-password' => 'static/change-password',
     'login-change-password' => 'static/login-change-password',
     'profile' => 'static/profile',
-    'notifications' => 'static/notifications',
-    'dashboard' => 'modules/dashboard.php'
+    'dashboard' => 'dashboard/dashboard',
+    'analytics' => 'analytics/analytics',
+    'patients' => 'patients/patients',
+    'cardiologists' => 'cardiologists/cardiologists',
+    'ecg' => 'ecg/ecg',
+    'consultations' => 'consultations/consultations',
+    'emergency' => 'emergency/emergency',
+    'specialists' => 'specialists/specialists',
+    'payments' => 'payments/payments',
+    'reports' => 'reports/reports',
+    'notifications' => 'notifications/notifications',
+    'support' => 'support/support',
+    'facilities' => 'facilities/facilities',
+    'fieldnetwork' => 'fieldnetwork/fieldnetwork',
+    'users' => 'users/users',
+    'infrastructure' => 'infrastructure/infrastructure',
+    'settings' => 'settings/settings'
 ];
 
 // Management page paths with possible actions for each entity
@@ -90,70 +104,7 @@ $managementPages = [
     ],
 ];
 
-$managementJsPage = [
-    'hospital-management' => [
-        'hospital' => ['list', 'view', 'add', 'edit', 'add-doctor'],
-    ],
-    'appointment-management' => [
-        'appointment' => ['list', 'view']
-    ],
-    'rating-management' => [
-        'rating' => ['list']
-    ],
-    'patient-management' => [
-        'patient' => ['list', 'view']
-    ],
-    'medical-professional-management' => [
-        'medical-professional' => ['list', 'view', 'add']
-    ],
-    'role-access' => [
-        'role-access' => ['view']
-    ],
-    'config-management' => [
-        'config' => ['view']
-    ],
-    'user-management' => [
-        'user' => ['list', 'add', 'view']
-    ],
-    'manage-medical-care-options' => [
-        'medical-care' => ['list', 'add']
-    ],
-    'commission-management' => [
-        'commission' => ['list', 'view', 'transaction-view', 'payout-view']
-    ],
-    'transaction' => [
-        'transaction' => ['list', 'view']
-    ],
-    'radiologytest' => [
-        'radiologytest' => ['list', 'view', 'edit']
-    ],
-    'diagnosis' => [
-        'diagnosis' => ['list', 'view', 'edit']
-    ],
-    'medicines' => [
-        'medicines' => ['list', 'view', 'edit']
-    ],
-    'lab-test' => [
-        'lab-test' => ['list', 'view', 'edit']
-    ],
-    'faq-management' => [
-        'faq' => ['list', 'view', 'edit', 'add']
-    ],
-    'media-master' => [
-        'media' => ['list', 'add']
-    ],
-    'speciality-master' => [
-        'speciality' => ['list']
-    ],
-    'pages-master' => [
-        'pages' => ['list']
-    ],
-    'delete-account' => [
-        'deleteAccount' => ['list']
-    ],
-];
-
-if (isset($_SESSION['token'])) {
+if (isset($_SESSION['token']) && $_SESSION['token'] !== 'demo-session') {
     $api_url_config = $apiCallUrl . "config/view";
     $configData = curlOperation($api_url_config, $_SESSION['token'], "GET");
     // DFA($configData);
@@ -206,24 +157,27 @@ if (array_key_exists($pageType, $managementPages)) {
         $action = $availableActions[0]; // Default to 'list' if invalid action
     }
     //  print_r([0]);
-    //print_r($managementJsPage[$pageType][$entity][0][$action]);exit;
     // Build the path for the page based on the entity and action
     $pagePath = 'modules/' . $pageType . '/' . $entity . '-' . $action . '.php';
-    if (isset($managementJsPage[$pageType])) {
-        if (is_array($managementJsPage[$pageType][$entity])) {
-            if (in_array($action, $managementJsPage[$pageType][$entity]))
-                $pageJsPath = 'modules/' . $pageType . '/js/' . $entity . '-' . $action . '.js';
-            // else
-            // $pageJsPath = 'modules/' . $pageType . '/js/'  . $action . '.js';
-        }
+    $managementJsFile = 'modules/' . $pageType . '/js/' . $entity . '-' . $action . '.js';
+    if (file_exists(__DIR__ . '/../' . $managementJsFile)) {
+        $pageJsPath = $managementJsFile;
     }
 } else {
     // For non-management pages, use the simple mapping
-    $pagePath = isset($pageMapping[$pageType]) ? 'modules/' . $pageMapping[$pageType] . '.php' : 'modules/dashboard.php';
+    $pagePath = isset($pageMapping[$pageType]) ? 'modules/' . $pageMapping[$pageType] . '.php' : 'modules/dashboard/dashboard.php';
 
     // Replace ".php" with ".js" and insert "js/" after "static/"
     $pagePathOnlyJs = str_replace('static/', 'static/js/', $pagePath);
     $pagePathOnlyJs = str_replace('.php', '.js', $pagePathOnlyJs);
-    // $pagePathOnlyJs = pathinfo($pagePath, PATHINFO_DIRNAME) . '/' . pathinfo($pagePath, PATHINFO_FILENAME);
-    $pageJsPath = $pagePathOnlyJs;
+    if (preg_match('#^modules/([^/]+)/([^/]+)\.php$#', $pagePath, $templateRoute)) {
+        $templateJsPath = 'modules/' . $templateRoute[1] . '/js/' . $templateRoute[2] . '.js';
+        if (file_exists(__DIR__ . '/../' . $templateJsPath)) {
+            $pageJsPath = $templateJsPath;
+        } else {
+            $pageJsPath = $pagePathOnlyJs;
+        }
+    } else {
+        $pageJsPath = $pagePathOnlyJs;
+    }
 }

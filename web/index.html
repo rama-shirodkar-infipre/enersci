@@ -11,6 +11,7 @@
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles.css?v=13" />
 </head>
+
 <body>
   <div class="ambient ambient-a"></div><div class="ambient ambient-b"></div>
 
@@ -50,7 +51,7 @@
 
   <div class="app" id="app">
     <aside class="sidebar" id="sidebar">
-      <div class="side-brand"><span class="side-brand-logo"><img src="assets/enersci-logo.jpeg" alt="ENERSCI"></span><div><strong>ENERSCI</strong><small>Cardiac Care</small></div><button class="close-side" id="closeSide">×</button></div>
+      <div class="side-brand"><span class="side-brand-logo"><img src="assets/enersci-logo.jpeg" alt="ENERSCI"></span><div><strong>ENERSCI</strong><small>Cardiac Care</small></div><button class="close-side" id="closeSide" type="button" aria-label="Close navigation menu">×</button></div>
       <div class="live-chip"><i></i> Platform operational</div>
       <nav id="nav">
         <span class="nav-label">OVERVIEW</span>
@@ -78,12 +79,16 @@
       <div class="side-profile"><div class="avatar">AM</div><div><strong>Asha M.</strong><small>Platform Administrator</small></div><button id="signOutBtn" class="side-sign-out" type="button" aria-label="Sign out"><span data-icon="arrow"></span><b>Sign out</b></button></div>
     </aside>
 
+
+
     <main class="main">
       <header class="topbar">
-        <button class="icon-btn menu-btn" id="menuBtn"><span data-icon="menu"></span></button>
+        <button class="icon-btn menu-btn" id="menuBtn" type="button" aria-label="Open navigation menu" aria-controls="sidebar" aria-expanded="false"><span data-icon="menu"></span></button>
         <div class="breadcrumb"><span>ENERSCI</span><b>/</b><strong id="crumb">Command centre</strong></div>
         <div class="top-actions"><div class="search"><span data-icon="search"></span><input id="globalSearch" placeholder="Search patient, ECG or consultation..."><kbd>⌘ K</kbd></div><button class="icon-btn" id="notifyBtn"><span data-icon="bell"></span><i></i></button><button class="help-btn"><span data-icon="support"></span><span>Help centre</span></button></div>
       </header>
+
+
 
       <section class="page active" id="page-dashboard">
         <div class="page-head reveal-on-scroll"><div><span class="eyebrow">TUESDAY, 3 NOVEMBER 2026</span><h2>Good evening, Asha.</h2><p>Here is what is happening across your cardiac care network.</p></div><div class="head-actions"><button class="secondary-btn"><span data-icon="download"></span> Export report</button><button class="primary-small"><span data-icon="plus"></span> New patient</button></div></div>
@@ -223,5 +228,7 @@
   <div class="toast" id="toast"><span data-icon="check"></span><div><strong>Secure access granted</strong><small>Welcome to the ENERSCI command centre.</small></div></div>
   <div class="backdrop" id="backdrop"></div>
   <script src="app.js?v=13"></script>
-</body>
+
+
+
 </html>

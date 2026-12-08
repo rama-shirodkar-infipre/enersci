@@ -5,6 +5,38 @@ include(__DIR__ . "/config/config.php");
 include(__DIR__ . "/config/phpfunction.php");
 include(__DIR__ . '/config/route.php');
 
+// Use the template login screen for the existing sign-in route.
+if ($pagePath === 'modules/static/sign-in.php') {
+    $templatePage = 'sign-in';
+    include __DIR__ . '/includes/template-headerStyle.php';
+    echo '<body class="template-login">';
+    include __DIR__ . '/modules/static/sign-in.php';
+    include __DIR__ . '/includes/template-footer.php';
+    exit();
+}
+$isTemplateRoute = in_array($pageType, [
+    'dashboard', 'analytics', 'patients', 'cardiologists', 'ecg', 'consultations',
+    'emergency', 'specialists', 'payments', 'reports', 'notifications', 'support',
+    'facilities', 'fieldnetwork', 'users', 'infrastructure', 'settings'
+], true);
+if ($isTemplateRoute && !isset($_SESSION['token'])) {
+    header('Location: ' . $siteUrl . 'sign-in');
+    exit();
+}
+if ($isTemplateRoute) {
+    $templateActivePage = basename(dirname($pagePath));
+    $templatePage = 'authenticated';
+    include __DIR__ . '/includes/template-headerStyle.php';
+    echo '<body class="template-authenticated" data-authenticated="true" data-active-page="' . htmlspecialchars($templateActivePage, ENT_QUOTES, 'UTF-8') . '">';
+    echo '<div class="app visible" id="app">';
+    include __DIR__ . '/includes/template-menu.php';
+    echo '<main class="main">';
+    include __DIR__ . '/includes/template-header.php';
+    include __DIR__ . '/' . $pagePath;
+    echo '</main></div>';
+    include __DIR__ . '/includes/template-footer.php';
+    exit();
+}
 include "includes/headerStyle.php";
 
 if (isset($_SESSION['token'])) {
