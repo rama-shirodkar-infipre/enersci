@@ -1,46 +1,123 @@
-(() => {
-  const DEMO_EMAIL = 'superadmin@enersci.co.tz';
-  const DEMO_PASSWORD = 'SuperAdmin@2026';
-  const emailInput = document.getElementById('email');
-  const passwordInput = document.getElementById('password');
-  const signInButton = document.getElementById('signIn');
-  const errorBox = document.getElementById('loginError');
-  const iconPaths = {
+jQuery(function ($) {
+  //  Elements 
+  var $email = $('#email');
+  var $password = $('#password');
+  var $button = $('#signIn');
+  var $label = $button.find('.sign-in-label');
+  var $error = $('#loginError');
+
+  //  Icons 
+  var iconPaths = {
     mail: '<path d="M3 5h18v14H3z"/><path d="m3 6 9 7 9-7"/>',
     lock: '<rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>',
     eye: '<path d="M2 12s4-6 10-6 10 6 10 6-4 6-10 6S2 12 2 12Z"/><circle cx="12" cy="12" r="2.5"/>',
     arrow: '<path d="M5 12h14m-5-5 5 5-5 5"/>',
-    shield: '<path d="M12 3 4 6v5c0 5 3.4 8.5 8 10 4.6-1.5 8-5 8-10V6l-8-3Z"/><path d="m9 12 2 2 4-5"/>',
+    shield: '<path d="M12 3 4 6v5c0 5 3.4 8.5 8 10 4.6-1.5 8-5 8-10V6l-8-3Z"/><path d="m9 12 2 2 4-5"/>'
   };
-  document.querySelectorAll('[data-icon]').forEach((icon) => {
-    const path = iconPaths[icon.dataset.icon];
-    if (path) icon.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${path}</svg>`;
+  $('[data-icon]').each(function () {
+    var path = iconPaths[$(this).data('icon')];
+    if (path) {
+      $(this).html('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + path + '</svg>');
+    }
   });
-  const showError = (message) => {
-    errorBox.textContent = message;
-    errorBox.classList.add('show');
-  };
-  document.getElementById('togglePassword').addEventListener('click', () => {
-    const show = passwordInput.type === 'password';
-    passwordInput.type = show ? 'text' : 'password';
-    document.getElementById('togglePassword').setAttribute('aria-label', show ? 'Hide password' : 'Show password');
-  });
-  function signIn() {
-    errorBox.classList.remove('show');
-    if (emailInput.value.trim().toLowerCase() !== DEMO_EMAIL || passwordInput.value !== DEMO_PASSWORD) {
-      showError('Use the demo email and password shown above.');
+
+  //  Small helpers 
+  function showError(message) {
+    $error.text(message).addClass('show');
+  }
+
+  function setLoading(isLoading) {
+    $button.prop('disabled', isLoading);
+    $label.text(isLoading ? 'Signing in…' : 'Sign in to ENERSCI');
+  }
+
+
+  function getErrorMessage(xhr) {
+    if (xhr.status === 0) return 'Cannot reach the server. Please try again.';
+    var body = xhr.responseJSON || {};
+    if (body.errors) {
+      var firstField = Object.keys(body.errors)[0];
+      return body.errors[firstField][0];
+    }
+    return body.message || 'Sign in failed. Please check your details.';
+  }
+
+  function getRoleName(user) {
+    var role = user.role || (user.roles && user.roles[0]) || user.role_name;
+    if (role && typeof role === 'object') return role.name || 'Administrator';
+    return role || 'Administrator';
+  }
+
+  // call the API login 
+  function login() {
+    $error.removeClass('show');
+
+    var identifier = $.trim($email.val());
+    var password = $password.val();
+    if (!identifier || !password) {
+      showError('Please enter your email and password.');
       return;
     }
-    document.getElementById('token').value = 'demo-session';
-    document.getElementById('loginUserId').value = '1';
-    document.getElementById('loginUserRole').value = '1';
-    document.getElementById('loginUserName').value = 'Rama';
-    document.getElementById('roleName').value = 'Platform Administrator';
-    document.getElementById('hospitalId').value = '';
-    document.getElementById('hiddenForm').submit();
+
+    setLoading(true);
+
+    $.ajax({
+      url: window.apiCallUrl + 'login',
+      method: 'POST',
+      contentType: 'application/json',
+      dataType: 'json',
+      data: JSON.stringify({
+        identifier: identifier,
+        password: password,
+        device_name: 'Web'
+      })
+    })
+      .done(function (response) {
+        var data = response.data || response;
+        var token = data.token || data.access_token;
+        var user = data.user || {};
+
+        if (!token) {
+          setLoading(false);
+          showError('Login worked but no token was returned by the API.');
+          return;
+        }
+        saveSession(token, user, identifier);
+      })
+      .fail(function (xhr) {
+        setLoading(false);
+        showError(getErrorMessage(xhr));
+      });
   }
-  signInButton.addEventListener('click', signIn);
-  [emailInput, passwordInput].forEach((input) => input.addEventListener('keydown', (event) => {
-    if (event.key === 'Enter') signIn();
-  }));
-})();
+
+  //  save the token in the PHP session 
+  function saveSession(token, user, identifier) {
+    $.post(window.siteUrl + 'config/session.php', {
+      token: token,
+      loginUserId: user.id || '',
+      loginUserRole: user.role_id || '',
+      loginUserName: user.name || identifier,
+      roleName: getRoleName(user)
+    }, null, 'json')
+      .done(function (result) {
+        window.location.href = result.redirect;
+      })
+      .fail(function () {
+        setLoading(false);
+        showError('Could not start your session. Please try again.');
+      });
+  }
+
+  //  Events 
+  $('#togglePassword').on('click', function () {
+    var show = $password.attr('type') === 'password';
+    $password.attr('type', show ? 'text' : 'password');
+    $(this).attr('aria-label', show ? 'Hide password' : 'Show password');
+  });
+
+  $button.on('click', login);
+
+  $email.add($password).on('keydown', function (event) {
+    if (event.key === 'Enter') login();
+  });
+});

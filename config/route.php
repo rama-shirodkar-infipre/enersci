@@ -36,6 +36,7 @@ $pageMapping = [
     'fieldnetwork' => 'fieldnetwork/fieldnetwork',
     'users' => 'users/users',
     'infrastructure' => 'infrastructure/infrastructure',
+    'coremaster' => 'coremaster/coremaster',
     'settings' => 'settings/settings'
 ];
 
@@ -104,34 +105,6 @@ $managementPages = [
     ],
 ];
 
-if (isset($_SESSION['token']) && $_SESSION['token'] !== 'demo-session') {
-    $api_url_config = $apiCallUrl . "config/view";
-    $configData = curlOperation($api_url_config, $_SESSION['token'], "GET");
-    // DFA($configData);
-    if ($configData['status'] == 1) {
-        $dataOfConfig = $configData['data'];
-        $configMap = [
-            "debug_flag" => "debug_flag",
-        ];
-
-        foreach ($dataOfConfig as $config) {
-            if (isset($configMap[$config['config_code']])) {
-                $configValue = $config['config_value']; // Prevent XSS
-                if ($configValue == 1) {
-                    header("Location: " . $siteUrl . "modules/maintenance/error-maintenance.php");
-                    exit();
-                }
-            }
-        }
-    }
-
-    $api_url_config_user = $apiCallUrl . "config/get/user_for_approval";
-    $configUserData = curlOperation($api_url_config_user, $_SESSION['token'], "GET");
-    if ($configUserData['status']) {
-        $dataOfConfigUser = $configUserData['data'];
-        $get_user_for_approval_id = $dataOfConfigUser['config_value'];
-    }
-}
 
 // Get current page from URL and action if available
 $currentUrl = $_SERVER['REQUEST_URI'];
