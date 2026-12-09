@@ -34,7 +34,7 @@
     document.getElementById('token').value = 'demo-session';
     document.getElementById('loginUserId').value = '1';
     document.getElementById('loginUserRole').value = '1';
-    document.getElementById('loginUserName').value = 'Asha Mwakalinga';
+    document.getElementById('loginUserName').value = 'Rama';
     document.getElementById('roleName').value = 'Platform Administrator';
     document.getElementById('hospitalId').value = '';
     document.getElementById('hiddenForm').submit();

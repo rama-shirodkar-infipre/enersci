@@ -14,7 +14,7 @@ if ($pagePath === 'modules/static/sign-in.php') {
     include __DIR__ . '/includes/template-footer.php';
     exit();
 }
-$isTemplateRoute = in_array($pageType, [
+$isTemplateRoute = $pagePath === 'modules/dashboard/dashboard.php' || in_array($pageType, [
     'dashboard', 'analytics', 'patients', 'cardiologists', 'ecg', 'consultations',
     'emergency', 'specialists', 'payments', 'reports', 'notifications', 'support',
     'facilities', 'fieldnetwork', 'users', 'infrastructure', 'settings'

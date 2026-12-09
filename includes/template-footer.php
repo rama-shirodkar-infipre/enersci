@@ -8,7 +8,13 @@
 <div class="backdrop" id="backdrop"></div>
 <script>window.siteUrl = <?php echo json_encode($siteUrl); ?>;</script>
 <script src="<?php echo htmlspecialchars($siteUrl . 'assets/js/ener-shell.js', ENT_QUOTES, 'UTF-8'); ?>"></script>
-<?php if (!empty($pageJsPath) && is_file(__DIR__ . '/../../' . $pageJsPath)) { ?>
+<script>
+document.querySelectorAll('.reveal-on-scroll').forEach((element) => element.classList.add('visible'));
+document.querySelectorAll('[data-count]').forEach((element) => {
+  element.textContent = Number(element.dataset.count).toLocaleString();
+});
+</script>
+<?php if (!empty($pageJsPath) && is_file(__DIR__ . '/../' . $pageJsPath)) { ?>
 <script src="<?php echo htmlspecialchars($siteUrl . $pageJsPath, ENT_QUOTES, 'UTF-8'); ?>"></script>
 <?php } ?>
 </body>
