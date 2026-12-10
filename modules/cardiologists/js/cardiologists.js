@@ -45,6 +45,7 @@ jQuery(function ($) {
     activeProfile: null,
     activeProfileTab: 'overview',
     activeHistory: null,
+    activeHistoryEvents: [],
     activeHistoryTab: 'overview',
     activeBlobUrl: null
   };
@@ -304,6 +305,41 @@ jQuery(function ($) {
     $nextBtn.prop('disabled', p.current_page >= p.last_page);
   }
 
+  function normalizeClinician(raw) {
+    if (!raw) return null;
+    var facilities = Array.isArray(raw.facilities) ? raw.facilities : [];
+    var account = raw.account || {
+      name: raw.name || raw.public_name || '',
+      email: raw.email || '',
+      phone: raw.phone || ''
+    };
+    if (!account.phone && raw.phone) {
+      account.phone = raw.phone;
+    }
+    raw.clinician_id = raw.clinician_id || raw.user_id || raw.id;
+    raw.account = account;
+    raw.primary_facility = raw.primary_facility || (facilities[0] && facilities[0].name) || '—';
+    return raw;
+  }
+
+  function fetchClinicianDetail(clinicianId) {
+    var deferred = $.Deferred();
+    apiRequest('GET', 'admin/clinicians/' + encodeURIComponent(clinicianId))
+      .done(function (res) {
+        deferred.resolve(normalizeClinician(res && res.data));
+      })
+      .fail(function () {
+        apiRequest('GET', 'admin/clinician-applications/' + encodeURIComponent(clinicianId))
+          .done(function (res) {
+            deferred.resolve(normalizeClinician(res && res.data));
+          })
+          .fail(function (xhr) {
+            deferred.reject(xhr);
+          });
+      });
+    return deferred.promise();
+  }
+
   // Profile modal (#profileModal)
   function openProfileModal(clinicianId, initialTab) {
     state.activeProfile = null;
@@ -319,9 +355,9 @@ jQuery(function ($) {
     $profileModal.addClass('open').attr('aria-hidden', 'false');
     $('body').addClass('no-scroll');
 
-    apiRequest('GET', 'admin/clinician-applications/' + encodeURIComponent(clinicianId))
-      .done(function (res) {
-        state.activeProfile = (res && res.data) ? res.data : null;
+    fetchClinicianDetail(clinicianId)
+      .done(function (profile) {
+        state.activeProfile = profile;
         if (!state.activeProfile) {
           $profileContent.html('<p class="profile-note">Clinician application not found.</p>');
           return;
@@ -697,11 +733,12 @@ jQuery(function ($) {
       xhrFields: { responseType: 'blob' }
     })
       .done(function (blob) {
-        var mime = (rev && rev.mime_type) || blob.type || 'application/octet-stream';
+        var docMeta = (rev && rev.document) ? rev.document : (rev || {});
+        var mime = docMeta.mime_type || blob.type || 'application/octet-stream';
         var typedBlob = new Blob([blob], { type: mime });
         var blobUrl = URL.createObjectURL(typedBlob);
         state.activeBlobUrl = blobUrl;
-        var fileName = (rev && rev.original_name) || ('credential-' + credentialId + '-rev-' + revision);
+        var fileName = docMeta.file_name || docMeta.original_name || ('credential-' + credentialId + '-rev-' + revision);
 
         var previewHtml = mime.indexOf('image/') === 0
           ? '<img src="' + esc(blobUrl) + '" alt="' + esc(fileName) + '" style="max-width:100%;border-radius:8px;border:1px solid var(--line);">'
@@ -734,6 +771,7 @@ jQuery(function ($) {
 
   function openHistoryModal(clinicianId) {
     state.activeHistory = null;
+    state.activeHistoryEvents = [];
     state.activeHistoryTab = 'overview';
 
     $historyTabs.find('button').removeClass('active');
@@ -747,9 +785,14 @@ jQuery(function ($) {
     $historyModal.addClass('open').attr('aria-hidden', 'false');
     $('body').addClass('no-scroll');
 
-    apiRequest('GET', 'admin/clinician-applications/' + encodeURIComponent(clinicianId))
-      .done(function (res) {
-        state.activeHistory = (res && res.data) ? res.data : null;
+    $.when(
+      fetchClinicianDetail(clinicianId),
+      apiRequest('GET', 'admin/audit-events', { resource_type: 'clinician_profile', resource_id: clinicianId })
+    )
+      .done(function (profile, auditResp) {
+        state.activeHistory = profile;
+        var aRes = auditResp && auditResp[0] ? auditResp[0] : {};
+        state.activeHistoryEvents = Array.isArray(aRes.data) ? aRes.data : [];
         if (!state.activeHistory) {
           $historyContent.html('<p class="profile-note">Clinician application not available.</p>');
           return;
@@ -769,6 +812,7 @@ jQuery(function ($) {
       $('body').removeClass('no-scroll');
     }
     state.activeHistory = null;
+    state.activeHistoryEvents = [];
   }
 
   function renderHistoryHeader() {
@@ -830,30 +874,57 @@ jQuery(function ($) {
       return;
     }
 
-    if (state.activeHistoryTab === 'timeline') {
-      var decisionRows = [];
-      credentials.forEach(function (c) {
-        (c.review_decisions || []).forEach(function (rd) {
-          decisionRows.push(
-            '<tr><td><strong>' + esc(c.document_type) + '</strong></td><td>' + statusPill(rd.decision) + '</td><td>' + esc(rd.reason || '—') + '</td><td>' + esc(formatDate(rd.reviewed_at)) + '</td></tr>'
-          );
-        });
+    var events = state.activeHistoryEvents || [];
+    var decisionRows = [];
+    credentials.forEach(function (c) {
+      (c.review_decisions || []).forEach(function (rd) {
+        decisionRows.push(
+          '<tr><td><strong>' + esc(c.document_type) + '</strong></td><td>' + statusPill(rd.decision) + '</td><td>' + esc(rd.reason || '—') + '</td><td>' + esc(formatDate(rd.reviewed_at)) + '</td></tr>'
+        );
       });
+    });
+
+    if (state.activeHistoryTab === 'timeline') {
+      var evRows = events.map(function (ev) {
+        return '<tr><td><strong>' + esc(ev.action) + '</strong></td><td>' + esc(ev.resource_type + ' #' + ev.resource_id) + '</td><td>' + esc(ev.actor_name || ev.actor_id || 'System') + '</td><td>' + esc(formatDate(ev.created_at)) + '</td></tr>';
+      }).join('');
       $historyContent.html(
         profileCard(
           'Credential review timeline',
           'Recorded credential review decisions',
           profileTable(['Credential', 'Decision', 'Reason', 'Reviewed at'], decisionRows.join(''), 'No credential review decisions recorded yet.')
+        ) +
+        profileCard(
+          'Audit events',
+          'Application and profile activity',
+          profileTable(['Action', 'Resource', 'Actor', 'Date'], evRows, 'No audit events recorded yet.')
         )
       );
       return;
     }
 
+    if (state.activeHistoryTab === 'related') {
+      var facRows = (d.facilities || []).map(function (f) {
+        return '<tr><td><strong>' + esc(f.name) + '</strong></td><td>' + esc(formatDate(f.starts_at)) + '</td><td>' + esc(formatDate(f.ends_at)) + '</td></tr>';
+      }).join('');
+      $historyContent.html(
+        profileCard(
+          'Facility affiliations',
+          'Connected care facilities',
+          profileTable(['Facility', 'Starts at', 'Ends at'], facRows, 'No facility affiliations recorded yet.')
+        )
+      );
+      return;
+    }
+
+    var tabRows = events.map(function (ev) {
+      return '<tr><td><strong>' + esc(ev.action) + '</strong></td><td>' + esc(ev.purpose || '—') + '</td><td>' + esc(formatDate(ev.created_at)) + '</td></tr>';
+    }).join('');
     $historyContent.html(
       profileCard(
         'Audit trail',
         'Recorded activity and disclosures',
-        '<p class="profile-note">No audit events recorded yet.</p>'
+        profileTable(['Action', 'Context', 'Date'], tabRows, 'No audit events recorded yet.')
       )
     );
   }

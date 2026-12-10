@@ -54,8 +54,10 @@ jQuery(function ($) {
     saving: false,
     verifying: false,
     activeProfile: null,
+    activeProfileBundle: null,
     activeProfileTab: 'overview',
     activeHistory: null,
+    activeHistoryEvents: [],
     activeHistoryTab: 'overview',
     lookupCache: {},
     searchTimer: null
@@ -315,6 +317,8 @@ jQuery(function ($) {
         '<label>Email<input type="email" id="ptEmail" name="patient_email" placeholder="amina@example.com" autocomplete="off"></label>' +
         '<label>Mobile number (E.164)<input type="tel" id="ptPhone" name="patient_phone" placeholder="+255754218906" autocomplete="off"></label>' +
         '<label>Date of birth<input type="date" id="ptBirthDate" name="birth_date"></label>' +
+        '<label>Gender<select id="ptGender" name="gender"><option value="">Select gender</option><option value="Female">Female</option><option value="Male">Male</option><option value="Other">Other</option></select></label>' +
+        '<label>Blood group<select id="ptBloodGroup" name="blood_group"><option value="">Select blood group</option><option value="A+">A+</option><option value="A-">A-</option><option value="B+">B+</option><option value="B-">B-</option><option value="AB+">AB+</option><option value="AB-">AB-</option><option value="O+">O+</option><option value="O-">O-</option></select></label>' +
         '<label>Region<select id="ptRegion" name="region_id"><option value="">Loading regions...</option></select></label>' +
         '<label>District<select id="ptDistrict" name="district_id" disabled><option value="">Select a region first</option></select></label>' +
         '<label class="span-2">Preferred locale<select id="ptLocale" name="preferred_locale_id"><option value="">Loading locales...</option></select></label>' +
@@ -333,6 +337,8 @@ jQuery(function ($) {
   function populateAddModalDropdowns() {
     var modalOpts = { width: '100%', dropdownParent: $actionModal };
 
+    initSelect2($('#ptGender'), $.extend({ placeholder: 'Select gender' }, modalOpts));
+    initSelect2($('#ptBloodGroup'), $.extend({ placeholder: 'Select blood group' }, modalOpts));
     initSelect2($('#ptRegion'), $.extend({ placeholder: 'Select region' }, modalOpts));
     initSelect2($('#ptDistrict'), $.extend({ placeholder: 'Select a region first' }, modalOpts));
     initSelect2($('#ptLocale'), $.extend({ placeholder: 'Select locale' }, modalOpts));
@@ -343,7 +349,9 @@ jQuery(function ($) {
           return '<option value="' + esc(r.id) + '">' + esc(r.name) + '</option>';
         }).join('');
         $('#ptRegion').html(opts);
-        initSelect2($('#ptRegion'), $.extend({ placeholder: 'Select region' }, modalOpts));
+        initSelect2($('#ptGender'), $.extend({ placeholder: 'Select gender' }, modalOpts));
+    initSelect2($('#ptBloodGroup'), $.extend({ placeholder: 'Select blood group' }, modalOpts));
+    initSelect2($('#ptRegion'), $.extend({ placeholder: 'Select region' }, modalOpts));
       })
       .fail(function () {
         $('#ptRegion').html('<option value="">Unavailable</option>');
@@ -412,6 +420,8 @@ jQuery(function ($) {
     var password = $('#ptPassword').val() || '';
     var passwordConfirm = $('#ptPasswordConfirm').val() || '';
     var birthDate = $.trim($('#ptBirthDate').val());
+    var gender = $.trim($('#ptGender').val());
+    var bloodGroup = $.trim($('#ptBloodGroup').val());
     var regionId = $('#ptRegion').val();
     var districtId = $('#ptDistrict').val();
     var localeId = $('#ptLocale').val();
@@ -441,6 +451,8 @@ jQuery(function ($) {
     if (email) payload.email = email;
     if (phone) payload.phone = phone;
     if (birthDate) payload.birth_date = birthDate;
+    if (gender) payload.gender = gender;
+    if (bloodGroup) payload.blood_group = bloodGroup;
     if (regionId) payload.region_id = Number(regionId);
     if (districtId) payload.district_id = Number(districtId);
     if (localeId) payload.preferred_locale_id = Number(localeId);
@@ -467,8 +479,29 @@ jQuery(function ($) {
   }
 
   // Profile modal
+  function formatMoney(payments) {
+    if (!Array.isArray(payments) || !payments.length) return 'TZS 0';
+    var p = payments[0];
+    var code = (p.currency && p.currency.code) || 'TZS';
+    var unit = (p.currency && Number(p.currency.minor_unit)) || 0;
+    var amount = Number(p.total_minor || 0) / Math.pow(10, unit);
+    return code + ' ' + amount.toLocaleString();
+  }
+
+  function statusPill(status) {
+    var val = String(status || '').toLowerCase();
+    if (['verified', 'approved', 'completed', 'report_released', 'available', 'active', 'released', 'signed'].indexOf(val) !== -1) {
+      return '<span class="pill green-pill">' + esc(val.replace(/_/g, ' ')) + '</span>';
+    }
+    if (['rejected', 'cancelled', 'declined', 'failed', 'expired'].indexOf(val) !== -1) {
+      return '<span class="pill red-pill">' + esc(val.replace(/_/g, ' ')) + '</span>';
+    }
+    return '<span class="pill amber-pill">' + esc((val || 'pending').replace(/_/g, ' ')) + '</span>';
+  }
+
   function openProfileModal(patientId) {
     state.activeProfile = null;
+    state.activeProfileBundle = null;
     state.activeProfileTab = 'overview';
 
     $profileTabs.find('button').removeClass('active');
@@ -481,9 +514,11 @@ jQuery(function ($) {
     $profileModal.addClass('open').attr('aria-hidden', 'false');
     $('body').addClass('no-scroll');
 
-    apiRequest('GET', 'admin/patients/' + encodeURIComponent(patientId))
+    apiRequest('GET', 'admin/patients/' + encodeURIComponent(patientId) + '/profile')
       .done(function (res) {
-        state.activeProfile = (res && res.data) ? res.data : null;
+        var bundle = (res && res.data) ? res.data : null;
+        state.activeProfileBundle = bundle;
+        state.activeProfile = (bundle && bundle.patient) ? bundle.patient : null;
         if (!state.activeProfile) {
           $profileContent.html('<p class="profile-note">Patient details not available.</p>');
           return;
@@ -501,6 +536,7 @@ jQuery(function ($) {
     $profileModal.removeClass('open').attr('aria-hidden', 'true');
     $('body').removeClass('no-scroll');
     state.activeProfile = null;
+    state.activeProfileBundle = null;
   }
 
   function renderProfileHeader() {
@@ -517,7 +553,7 @@ jQuery(function ($) {
       '<div class="profile-identity-copy">' +
         '<span>PATIENT PROFILE</span>' +
         '<h2>' + esc(p.name) + '</h2>' +
-        '<p><b>' + esc(ptCode) + '</b> &bull; ' + esc(regionName) + ' &bull; ' + esc(p.account_status || 'active') + '</p>' +
+        '<p><b>' + esc(ptCode) + '</b>' + (p.gender ? ' &bull; ' + esc(p.gender) : '') + ' &bull; ' + esc(regionName) + ' &bull; ' + esc(p.account_status || 'active') + '</p>' +
       '</div>'
     );
 
@@ -535,16 +571,40 @@ jQuery(function ($) {
 
   function renderProfileTab() {
     var p = state.activeProfile;
+    var bundle = state.activeProfileBundle || {};
     if (!p) return;
 
     var ptCode = 'PT-' + String(p.id).padStart(6, '0');
     var regionName = p.region && p.region.name ? p.region.name : '—';
     var contacts = Array.isArray(p.emergency_contacts) ? p.emergency_contacts : [];
     var consents = Array.isArray(p.consents) ? p.consents : [];
+    var summary = bundle.summary || {};
+    var medicalItems = (bundle.clinical_context && Array.isArray(bundle.clinical_context.medical_items))
+      ? bundle.clinical_context.medical_items
+      : [];
+    var ecgRecordings = Array.isArray(bundle.ecg_recordings) ? bundle.ecg_recordings : [];
+    var consultations = Array.isArray(bundle.consultations) ? bundle.consultations : [];
+    var devices = Array.isArray(bundle.devices) ? bundle.devices : [];
+    var dataRequests = Array.isArray(bundle.data_rights_requests) ? bundle.data_rights_requests : [];
+
     var primaryContact = contacts.length ? (contacts[0].name + ' • ' + contacts[0].phone) : '—';
     var activeConsents = consents.filter(function (c) { return !c.withdrawn_at; }).length;
     var idStatus = String(p.identity_status || 'unverified');
     var idLabel = idStatus.charAt(0).toUpperCase() + idStatus.slice(1);
+    var latestEcg = ecgRecordings[0] || null;
+    var latestDevice = devices[0] || null;
+
+    var conditions = medicalItems.filter(function (m) {
+      return String((m.type && m.type.code) || '').toLowerCase().indexOf('condition') !== -1;
+    }).map(function (m) { return m.label; });
+    var allergies = medicalItems.filter(function (m) {
+      return String((m.type && m.type.code) || '').toLowerCase().indexOf('allerg') !== -1;
+    }).map(function (m) { return m.label; });
+    var medications = medicalItems.filter(function (m) {
+      return String((m.type && m.type.code) || '').toLowerCase().indexOf('med') !== -1;
+    }).map(function (m) {
+      return m.label + (m.dose ? ' (' + m.dose + ')' : '');
+    });
 
     if (state.activeProfileTab === 'overview') {
       var infoCard = profileCard(
@@ -554,42 +614,64 @@ jQuery(function ($) {
           ['FULL NAME', esc(p.name)],
           ['PATIENT ID', esc(ptCode)],
           ['DATE OF BIRTH', esc(formatDate(p.birth_date))],
-          ['EMAIL', esc(p.email || '—')],
+          ['GENDER', esc(p.gender || '—')],
           ['PHONE', esc(p.phone || '—')],
           ['REGION', esc(regionName)],
-          ['ADDRESS', esc(p.address || '—')],
+          ['EMAIL', esc(p.email || '—')],
           ['EMERGENCY CONTACT', esc(primaryContact)],
           ['ACCOUNT STATUS', esc(p.account_status || 'active')]
         ])
       );
 
-      var ecgCard = profileCard(
-        'Latest ECG',
-        'Most recent connected recording',
-        '<p class="profile-note">No ECG recordings recorded yet.</p>'
-      );
+      var ecgBody = latestEcg
+        ? '<div class="profile-ecg"><svg viewBox="0 0 800 100" preserveAspectRatio="none"><path d="M0 55H85l14-12 14 25 17-57 18 78 20-34h105l15-13 16 26 18-58 18 79 20-34h112l15-12 15 25 18-57 18 78 20-34h112l15-13 16 26 18-58 18 79 20-34H800"/></svg></div>' +
+          detailCells([
+            ['RECORDED', esc(formatDate(latestEcg.recorded_at))],
+            ['DEVICE', esc((latestEcg.device && latestEcg.device.serial_number) || latestEcg.capture_source || '—')],
+            ['SAMPLING', esc(latestEcg.sampling_rate ? latestEcg.sampling_rate + ' Hz' : '—')],
+            ['SIGNAL / STATE', esc(latestEcg.signal_quality || latestEcg.state || '—')],
+            ['LEAD', esc(latestEcg.lead_configuration || '—')],
+            ['DURATION', esc(latestEcg.duration_ms ? Math.round(latestEcg.duration_ms / 1000) + 's' : '—')]
+          ])
+        : '<p class="profile-note">No ECG recordings recorded yet.</p>';
+
+      var ecgCard = profileCard('Latest ECG', 'Most recent connected recording', ecgBody);
 
       var summaryCard = profileCard(
         'Care summary',
         'Current care indicators',
         '<div class="profile-metrics">' +
-          '<div><small>ECG RECORDINGS</small><strong>' + esc(p.ecg_recordings_count || 0) + '</strong></div>' +
-          '<div><small>CONSULTATIONS</small><strong>' + esc(p.consultations_count || 0) + '</strong></div>' +
-          '<div><small>UPCOMING</small><strong>' + esc(p.upcoming_consultations_count || 0) + '</strong></div>' +
-          '<div><small>PAYMENTS</small><strong>' + esc(p.payments_total || 'TZS 0') + '</strong></div>' +
+          '<div><small>ECG RECORDINGS</small><strong>' + esc(summary.ecg_recordings_count || 0) + '</strong></div>' +
+          '<div><small>CONSULTATIONS</small><strong>' + esc(summary.consultations_count || 0) + '</strong></div>' +
+          '<div><small>UPCOMING</small><strong>' + esc(summary.upcoming_consultations_count || 0) + '</strong></div>' +
+          '<div><small>PAYMENTS</small><strong>' + esc(formatMoney(summary.payments)) + '</strong></div>' +
         '</div>'
       );
+
+      var clinicalContextBody = medicalItems.length
+        ? '<div class="profile-tags">' + medicalItems.map(function (m) {
+          return '<span class="profile-tag">' + esc(m.label) + '</span>';
+        }).join('') + '</div>' +
+        (medications.length
+          ? '<p class="profile-note" style="margin-top:12px"><strong>Current medication:</strong> ' + esc(medications.join(', ')) + '.</p>'
+          : '')
+        : '<p class="profile-note">No clinical conditions or medications recorded yet.</p>';
 
       var clinicalContextCard = profileCard(
         'Active clinical context',
         'Information visible to authorised care teams',
-        '<p class="profile-note">No clinical conditions or medications recorded yet.</p>'
+        clinicalContextBody
       );
+
+      var deviceRow = latestDevice && latestDevice.device
+        ? '<div><span class="metric-icon blue" data-icon="device"></span><p><strong>' + esc(latestDevice.device.serial_number) + '</strong><small>' + esc((latestDevice.device.model && latestDevice.device.model.name) || 'Assigned ECG device') + '</small></p>' + statusPill(latestDevice.assignment && latestDevice.assignment.status) + '</div>'
+        : '';
 
       var assignmentCard = profileCard(
         'Connected care assignment',
         'Device, facility and consent',
         '<div class="profile-list">' +
+          deviceRow +
           '<div><span class="metric-icon violet" data-icon="shield"></span><p><strong>Identity status</strong><small>Registered ' + esc(formatDate(p.registered_at)) + '</small></p>' + identityPill(p.identity_status) + '</div>' +
           '<div><span class="metric-icon teal" data-icon="file"></span><p><strong>Consent status</strong><small>' + esc(activeConsents) + ' active of ' + esc(consents.length) + ' recorded</small></p><span class="pill ' + (activeConsents ? 'green-pill' : 'amber-pill') + '">' + (activeConsents ? 'Verified' : 'Pending') + '</span></div>' +
         '</div>'
@@ -610,10 +692,10 @@ jQuery(function ($) {
         'Clinical information',
         'Current patient-declared and clinician-maintained data',
         detailCells([
-          ['KNOWN CONDITIONS', '—'],
-          ['ALLERGIES', '—'],
-          ['CURRENT MEDICATIONS', '—'],
-          ['BLOOD GROUP', '—'],
+          ['KNOWN CONDITIONS', esc(conditions.length ? conditions.join(', ') : (medicalItems.length ? medicalItems.map(function (m) { return m.label; }).join(', ') : '—'))],
+          ['ALLERGIES', esc(allergies.length ? allergies.join(', ') : '—')],
+          ['CURRENT MEDICATIONS', esc(medications.length ? medications.join(', ') : '—')],
+          ['BLOOD GROUP', esc(p.blood_group || '—')],
           ['DATE OF BIRTH', esc(formatDate(p.birth_date))],
           ['IDENTITY STATUS', esc(idLabel)],
           ['ADDRESS', esc(p.address || '—')],
@@ -632,11 +714,16 @@ jQuery(function ($) {
         profileTable(['Name', 'Relationship', 'Phone', 'Visibility'], contactsRows, 'No emergency contacts recorded yet.')
       );
 
-      var planCard = profileCard(
-        'Consultation and follow-up plan',
-        'Active care plan and next actions',
-        '<p class="profile-note">No active follow-up plan yet.</p>'
-      );
+      var upcomingList = consultations.filter(function (c) {
+        return ['completed', 'report_released', 'cancelled', 'declined'].indexOf(String(c.state || '').toLowerCase()) === -1;
+      });
+      var planBody = upcomingList.length
+        ? '<div class="profile-list">' + upcomingList.slice(0, 3).map(function (c) {
+          return '<div><span class="metric-icon coral" data-icon="video"></span><p><strong>' + esc(c.reason || 'Consultation') + '</strong><small>' + esc((c.clinician && c.clinician.name) || 'Unassigned') + ' &bull; ' + esc((c.service_mode && c.service_mode.name) || 'Remote') + '</small></p>' + statusPill(c.state) + '</div>';
+        }).join('') + '</div>'
+        : '<p class="profile-note">No active follow-up plan yet.</p>';
+
+      var planCard = profileCard('Consultation and follow-up plan', 'Active care plan and next actions', planBody);
 
       var commCard = profileCard(
         'Emergency and communication',
@@ -671,30 +758,53 @@ jQuery(function ($) {
     }
 
     if (state.activeProfileTab === 'activity') {
+      var ecgRows = ecgRecordings.map(function (r) {
+        var dev = (r.device && r.device.serial_number) || r.capture_source || '—';
+        var leadInfo = (r.lead_configuration || '—') + (r.sampling_rate ? ' • ' + r.sampling_rate + ' Hz' : '');
+        return '<tr><td><strong>ECG-' + esc(r.id) + '</strong></td><td>' + esc(formatDate(r.recorded_at)) + '</td><td>' + esc(dev) + '</td><td>' + esc(leadInfo) + '</td><td>' + statusPill(r.signal_quality || r.state) + '</td></tr>';
+      }).join('');
+
+      var consultRows = consultations.map(function (c) {
+        return '<tr><td><strong>CON-' + esc(c.id) + '</strong></td><td>' + esc(formatDate(c.starts_at || c.requested_at)) + '</td><td>' + esc((c.clinician && c.clinician.name) || 'Unassigned') + '</td><td>' + esc((c.service_mode && c.service_mode.name) || c.reason || '—') + '</td><td>' + statusPill(c.state) + '</td></tr>';
+      }).join('');
+
       var ecgHistoryCard = profileCard(
         'ECG recording history',
         'Connected recordings and review outcome',
-        profileTable(['ECG ID', 'Recorded', 'Device', 'Heart rate', 'Status'], '', 'No ECG recordings recorded yet.')
+        profileTable(['ECG ID', 'Recorded', 'Device', 'Lead / Rate', 'Status'], ecgRows, 'No ECG recordings recorded yet.')
       );
       var consultHistoryCard = profileCard(
         'Consultation history',
         'Requests, assigned clinicians and completion',
-        profileTable(['Consultation', 'Date', 'Cardiologist', 'Type', 'Status'], '', 'No consultations recorded yet.')
+        profileTable(['Consultation', 'Date', 'Cardiologist', 'Type', 'Status'], consultRows, 'No consultations recorded yet.')
       );
       $profileContent.html(ecgHistoryCard + consultHistoryCard);
       return;
     }
 
-    var docsHtml = consents.length
-      ? '<div class="profile-docs">' + consents.map(function (c) {
-        var stateLabel = c.withdrawn_at ? 'Withdrawn ' + formatDate(c.withdrawn_at) : 'Accepted ' + formatDate(c.accepted_at);
-        return '<div class="profile-doc">' +
+    var reportItems = consultations.filter(function (c) { return c.report && c.report.content; });
+    var docItems = consents.map(function (c) {
+      var stateLabel = c.withdrawn_at ? 'Withdrawn ' + formatDate(c.withdrawn_at) : 'Accepted ' + formatDate(c.accepted_at);
+      return '<div class="profile-doc">' +
+        '<span data-icon="file"></span>' +
+        '<div><strong>' + esc(c.type_code) + '</strong><small>v' + esc(c.version) + ' &bull; ' + esc(stateLabel) + '</small></div>' +
+        '<button type="button" class="js-view-policy" data-policy-key="' + esc(c.type_code) + '" data-accepted="' + esc(stateLabel) + '">View</button>' +
+      '</div>';
+    });
+
+    reportItems.forEach(function (c) {
+      docItems.push(
+        '<div class="profile-doc">' +
           '<span data-icon="file"></span>' +
-          '<div><strong>' + esc(c.type_code) + '</strong><small>v' + esc(c.version) + ' &bull; ' + esc(stateLabel) + '</small></div>' +
-          '<button type="button" class="js-view-policy" data-policy-key="' + esc(c.type_code) + '" data-accepted="' + esc(stateLabel) + '">View</button>' +
-          '</div>';
-      }).join('') + '</div>'
-      : '<p class="profile-note">No policy documents accepted yet.</p>';
+          '<div><strong>Clinical report &bull; CON-' + esc(c.id) + '</strong><small>v' + esc(c.report.version || 1) + ' &bull; ' + esc(c.report.state) + '</small></div>' +
+          '<button type="button" class="js-view-report" data-consultation-id="' + esc(c.id) + '">View</button>' +
+        '</div>'
+      );
+    });
+
+    var docsHtml = docItems.length
+      ? '<div class="profile-docs">' + docItems.join('') + '</div>'
+      : '<p class="profile-note">No policy or clinical documents recorded yet.</p>';
 
     var latestVersion = consents.length ? (consents[0].type_code + ' v' + consents[0].version) : '—';
     var governanceCard = profileCard(
@@ -710,17 +820,21 @@ jQuery(function ($) {
       ])
     );
 
-    var deviceCard = profileCard(
-      'Assigned device records',
-      'Device evidence linked to this patient',
-      '<p class="profile-note">No assigned devices recorded.</p>'
-    );
+    var deviceBody = devices.length
+      ? '<div class="profile-list">' + devices.map(function (d) {
+        return '<div><span class="metric-icon blue" data-icon="device"></span><p><strong>' + esc(d.device.serial_number) + '</strong><small>' + esc(d.device.vendor.name + ' ' + d.device.model.name) + ' &bull; ' + esc(formatDate(d.assignment.assigned_from)) + '</small></p>' + statusPill(d.assignment.status) + '</div>';
+      }).join('') + '</div>'
+      : '<p class="profile-note">No assigned devices recorded.</p>';
 
-    var requestsCard = profileCard(
-      'Data requests',
-      'Patient rights and operational handling',
-      '<p class="profile-note">No data rights requests.</p>'
-    );
+    var deviceCard = profileCard('Assigned device records', 'Device evidence linked to this patient', deviceBody);
+
+    var requestsBody = dataRequests.length
+      ? '<div class="profile-list">' + dataRequests.map(function (r) {
+        return '<div><span class="metric-icon violet" data-icon="download"></span><p><strong>' + esc((r.request_type && r.request_type.name) || 'Data request') + '</strong><small>' + esc(formatDate(r.created_at)) + '</small></p>' + statusPill(r.state) + '</div>';
+      }).join('') + '</div>'
+      : '<p class="profile-note">No data rights requests.</p>';
+
+    var requestsCard = profileCard('Data requests', 'Patient rights and operational handling', requestsBody);
 
     $profileContent.html(
       '<div class="profile-grid">' +
@@ -810,12 +924,37 @@ jQuery(function ($) {
       });
   }
 
+  function openReportModal(consultationId) {
+    var bundle = state.activeProfileBundle || {};
+    var consultations = Array.isArray(bundle.consultations) ? bundle.consultations : [];
+    var c = consultations.find(function (item) { return Number(item.id) === Number(consultationId); });
+    if (!c || !c.report) return;
+
+    var p = state.activeProfile;
+    $recordEyebrow.text('CLINICAL REPORT');
+    $recordTitle.text('CON-' + c.id);
+    $recordSubtitle.text((p ? p.name : 'Patient') + ' • ' + c.report.state);
+    $recordContent.html(
+      '<div class="document-workspace">' +
+        '<article class="profile-card">' +
+          '<div class="profile-card-head"><div><h3>Clinical interpretation</h3><p>Version ' + esc(c.report.version || 1) + ' &bull; ' + esc((c.clinician && c.clinician.name) || 'Clinician') + '</p></div></div>' +
+          '<div class="profile-note" style="white-space:pre-wrap;">' + esc(c.report.content || 'No report content.') + '</div>' +
+        '</article>' +
+        '<aside class="document-aside">' +
+          '<article><h4>Report metadata</h4><p>State: ' + esc(c.report.state) + '<br>Signed: ' + esc(formatDate(c.report.signed_at)) + '<br>Released: ' + esc(formatDate(c.report.released_at)) + '</p></article>' +
+        '</aside>' +
+      '</div>'
+    );
+    $recordModal.addClass('open').attr('aria-hidden', 'false');
+  }
+
   function closeRecordModal() {
     $recordModal.removeClass('open').attr('aria-hidden', 'true');
   }
 
   function openHistoryModal(patientId) {
     state.activeHistory = null;
+    state.activeHistoryEvents = [];
     state.activeHistoryTab = 'overview';
 
     $historyTabs.find('button').removeClass('active');
@@ -829,9 +968,15 @@ jQuery(function ($) {
     $historyModal.addClass('open').attr('aria-hidden', 'false');
     $('body').addClass('no-scroll');
 
-    apiRequest('GET', 'admin/patients/' + encodeURIComponent(patientId))
-      .done(function (res) {
-        state.activeHistory = (res && res.data) ? res.data : null;
+    $.when(
+      apiRequest('GET', 'admin/patients/' + encodeURIComponent(patientId)),
+      apiRequest('GET', 'admin/patients/' + encodeURIComponent(patientId) + '/history', { per_page: 50 })
+    )
+      .done(function (patientResp, historyResp) {
+        var pRes = patientResp && patientResp[0] ? patientResp[0] : {};
+        var hRes = historyResp && historyResp[0] ? historyResp[0] : {};
+        state.activeHistory = pRes.data || null;
+        state.activeHistoryEvents = Array.isArray(hRes.data) ? hRes.data : [];
         if (!state.activeHistory) {
           $historyContent.html('<p class="profile-note">Patient record not available.</p>');
           return;
@@ -851,6 +996,7 @@ jQuery(function ($) {
       $('body').removeClass('no-scroll');
     }
     state.activeHistory = null;
+    state.activeHistoryEvents = [];
   }
 
   function renderHistoryHeader() {
@@ -869,7 +1015,7 @@ jQuery(function ($) {
 
     $historySummary.html(
       '<div><small>RECORD STATUS</small><span class="pill ' + (acctStatus === 'active' ? 'green-pill' : 'red-pill') + '">' + esc(acctLabel) + '</span></div>' +
-      '<div><small>IDENTITY</small>' + identityPill(p.identity_status) + '</div>' +
+      '<div><small>AUDIT EVENTS</small><strong>' + esc(state.activeHistoryEvents.length) + '</strong></div>' +
       '<div><small>REGISTERED</small><strong>' + esc(formatDate(p.registered_at)) + '</strong></div>' +
       '<div><small>PROFILE VERSION</small><strong>v' + esc(p.profile_version || 1) + '</strong></div>' +
       '<div><small>CLASSIFICATION</small><strong>Sensitive health (' + esc(idLabel) + ')</strong></div>'
@@ -884,6 +1030,7 @@ jQuery(function ($) {
     var regionName = p.region && p.region.name ? p.region.name : '—';
     var consents = Array.isArray(p.consents) ? p.consents : [];
     var latestConsent = consents.length ? (consents[0].type_code + ' • v' + consents[0].version) : 'None';
+    var events = state.activeHistoryEvents || [];
 
     if (state.activeHistoryTab === 'overview') {
       var recordCard = profileCard(
@@ -900,10 +1047,13 @@ jQuery(function ($) {
           ['DATA CLASSIFICATION', 'Sensitive health data']
         ])
       );
+      var latestEv = events[0] || null;
       var provenanceCard = profileCard(
         'Provenance statement',
         'Audit trail & record integrity',
-        '<p class="profile-note">Profile version v' + esc(p.profile_version || 1) + ' registered on ' + esc(formatDate(p.registered_at)) + '.</p>'
+        '<p class="profile-note">Derived from <strong>' + esc(events.length) + '</strong> recorded activity event(s).' +
+          (latestEv ? ' Latest: <strong>' + esc(latestEv.action) + '</strong> by ' + esc(latestEv.actor_name || 'System') + ' on ' + esc(formatDate(latestEv.created_at)) + '.' : '') +
+        '</p>'
       );
       $historyContent.html(
         '<div class="profile-grid">' +
@@ -914,11 +1064,28 @@ jQuery(function ($) {
       return;
     }
 
+    var filteredEvents = events;
+    var tabTitle = 'Complete timeline';
+    if (state.activeHistoryTab === 'changes') {
+      tabTitle = 'Field changes';
+      filteredEvents = events.filter(function (e) { return e.source === 'medical_item' || e.source === 'audit'; });
+    } else if (state.activeHistoryTab === 'access') {
+      tabTitle = 'Access & disclosures';
+      filteredEvents = events.filter(function (e) { return e.source === 'ecg_access' || e.source === 'data_rights'; });
+    } else if (state.activeHistoryTab === 'related') {
+      tabTitle = 'Related records';
+      filteredEvents = events.filter(function (e) { return e.source === 'consultation' || e.resource_type === 'device_assignment' || e.resource_type === 'consent'; });
+    }
+
+    var evRows = filteredEvents.map(function (e) {
+      return '<tr><td><strong>' + esc(e.action) + '</strong></td><td>' + esc(e.resource_type + ' #' + e.resource_id) + '</td><td>' + esc(e.actor_name || 'System') + '</td><td>' + esc(e.purpose || e.source || '—') + '</td><td>' + esc(formatDate(e.created_at)) + '</td></tr>';
+    }).join('');
+
     $historyContent.html(
       profileCard(
-        'Audit trail',
+        tabTitle,
         'Recorded activity and disclosures',
-        '<p class="profile-note">No audit events recorded yet.</p>'
+        profileTable(['Action', 'Resource', 'Actor', 'Context', 'Date'], evRows, 'No audit events recorded yet.')
       )
     );
   }
@@ -993,6 +1160,10 @@ jQuery(function ($) {
 
     $profileContent.on('click', '.js-view-policy', function () {
       openDocumentModal($(this).data('policy-key'), $(this).data('accepted'));
+    });
+
+    $profileContent.on('click', '.js-view-report', function () {
+      openReportModal($(this).data('consultation-id'));
     });
 
     $('#closeRecord, #recordCloseButton').on('click', closeRecordModal);

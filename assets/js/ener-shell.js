@@ -25,5 +25,28 @@ jQuery(function ($) {
         });
     }
 
+    function setNavCount(key, value) {
+        var $el = $('[data-nav-count="' + key + '"]');
+        if (!$el.length || value === undefined || value === null) return;
+        $el.text(String(value)).prop('hidden', false);
+    }
+
+    function loadSidebarCounts() {
+        if (!window.apiCallUrl || !window.apiToken || !$('[data-nav-count]').length) return;
+        $.ajax({
+            url: window.apiCallUrl + 'admin/dashboard',
+            method: 'GET',
+            headers: { Authorization: 'Bearer ' + window.apiToken, Accept: 'application/json' }
+        }).done(function (res) {
+            var d = (res && res.data) || {};
+            if (d.patients) setNavCount('patients', d.patients.total);
+            if (d.clinicians) setNavCount('cardiologists', d.clinicians.total);
+            if (d.consultations) setNavCount('consultations', d.consultations.total);
+        });
+    }
+
+    window.refreshSidebarCounts = loadSidebarCounts;
+    loadSidebarCounts();
+
     $('#signOutBtn').on('click', signOut);
 });
