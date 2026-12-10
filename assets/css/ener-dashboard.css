@@ -1921,7 +1921,7 @@ tbody tr:hover {
 
 .recording-row {
     display: grid;
-    grid-template-columns: 1.3fr .8fr 1.2fr .8fr .6fr 25px;
+    grid-template-columns: 1.3fr .8fr 1.1fr .7fr .7fr auto;
     align-items: center;
     gap: 10px;
     padding: 12px 17px;

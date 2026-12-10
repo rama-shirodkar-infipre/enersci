@@ -14,7 +14,7 @@
 </script>
 <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
-<script src="<?php echo htmlspecialchars($siteUrl . 'assets/js/ener-shell.js', ENT_QUOTES, 'UTF-8'); ?>"></script>
+<script src="<?php echo htmlspecialchars($siteUrl . 'assets/js/ener-shell.js?v=' . filemtime(__DIR__ . '/../assets/js/ener-shell.js'), ENT_QUOTES, 'UTF-8'); ?>"></script>
 <script>
 document.querySelectorAll('.reveal-on-scroll').forEach((element) => element.classList.add('visible'));
 document.querySelectorAll('[data-count]').forEach((element) => {
@@ -22,7 +22,7 @@ document.querySelectorAll('[data-count]').forEach((element) => {
 });
 </script>
 <?php if (!empty($pageJsPath) && is_file(__DIR__ . '/../' . $pageJsPath)) { ?>
-<script src="<?php echo htmlspecialchars($siteUrl . $pageJsPath, ENT_QUOTES, 'UTF-8'); ?>"></script>
+<script src="<?php echo htmlspecialchars($siteUrl . $pageJsPath . '?v=' . filemtime(__DIR__ . '/../' . $pageJsPath), ENT_QUOTES, 'UTF-8'); ?>"></script>
 <?php } ?>
 </body>
 </html>
