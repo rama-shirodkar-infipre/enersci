@@ -5,8 +5,24 @@ include(__DIR__ . "/config/config.php");
 include(__DIR__ . "/config/phpfunction.php");
 include(__DIR__ . '/config/route.php');
 
+
+// logout 
+
+if ($pageType === 'logout') {
+    include __DIR__ . '/logout.php';
+    exit();
+}
+
+
 // Use the template login screen for the existing sign-in route.
+
 if ($pagePath === 'modules/static/sign-in.php') {
+
+     if (!empty($_SESSION['token'])) {           
+        header('Location: ' . $siteUrl . 'dashboard');
+        exit();
+    }
+    
     $templatePage = 'sign-in';
     include __DIR__ . '/includes/template-headerStyle.php';
     echo '<body class="template-login">';
@@ -17,8 +33,9 @@ if ($pagePath === 'modules/static/sign-in.php') {
 $isTemplateRoute = $pagePath === 'modules/dashboard/dashboard.php' || in_array($pageType, [
     'dashboard', 'analytics', 'patients', 'cardiologists', 'ecg', 'consultations',
     'emergency', 'specialists', 'payments', 'reports', 'notifications', 'support',
-    'facilities', 'fieldnetwork', 'users', 'infrastructure', 'settings'
+    'facilities', 'fieldnetwork', 'users', 'infrastructure', 'coremaster', 'settings'
 ], true);
+
 if ($isTemplateRoute && !isset($_SESSION['token'])) {
     header('Location: ' . $siteUrl . 'sign-in');
     exit();
@@ -60,7 +77,5 @@ if (isset($_SESSION['token'])) {
 include $pagePath;
 
 ?>
-
-
 
 <?php include "includes/footer.php"; ?>
