@@ -4,7 +4,7 @@
     <div><span class="eyebrow">CLINICAL NETWORK</span>
       <h2>Cardiologist management</h2>
       <p>Credential verification, availability, assignments and performance oversight.</p>
-    </div><button class="primary-small" id="addDoctorBtn" type="button"><span data-icon="plus"></span> Add cardiologist</button>
+    </div><button class="primary-small" id="addDoctorBtn" type="button" hidden><span data-icon="plus"></span> Add cardiologist</button>
   </div>
   <?php include __DIR__ . '/../../includes/page-visual-banner.php'; ?>
 

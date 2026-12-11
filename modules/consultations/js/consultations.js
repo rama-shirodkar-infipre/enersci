@@ -379,7 +379,9 @@ jQuery(function ($) {
         }).join('');
         $('#assignClinicianSelect').html(opts);
         if ($.fn.select2) {
-          $('#assignClinicianSelect').select2({ width: '100%', dropdownParent: $actionModal, placeholder: 'Select cardiologist' });
+          var $clin = $('#assignClinicianSelect');
+          if ($clin.hasClass('select2-hidden-accessible')) $clin.select2('destroy');
+          $clin.select2({ width: '100%', dropdownParent: $actionModal, placeholder: 'Select cardiologist' });
         }
       })
       .fail(function () {
