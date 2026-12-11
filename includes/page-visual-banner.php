@@ -14,7 +14,7 @@ $bannerPages = [
   'support' => ['Support operations', 'Organize requests and follow each issue through to resolution.', ['Review open requests', 'Assign an owner', 'Track resolution']],
   'facilities' => ['Facility network workspace', 'Review facility capabilities, device coverage and referral readiness.', ['Find a facility', 'Review capabilities', 'Coordinate referrals']],
   'fieldnetwork' => ['Field network workspace', 'Coordinate agents and drivers supporting care delivery across regions.', ['Review assignments', 'Check coverage', 'Track activity']],
-  'users' => ['Identity and access workspace', 'Manage user accounts, role assignments and access governance.', ['Find a user', 'Review assigned roles', 'Manage access']],
+  'users' => ['Identity and access', 'Manage users against the role-permission matrix and verify least-privilege access.', ['Review user', 'Check role', 'Confirm scope']],
   'infrastructure' => ['Infrastructure workspace', 'Monitor connected devices, facility systems and service availability.', ['Review device status', 'Check connectivity', 'Resolve exceptions']],
   'settings' => ['Platform governance workspace', 'Manage platform configuration, security controls and audit activity.', ['Review configuration', 'Manage controls', 'Inspect audit history']]
 ];
