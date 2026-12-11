@@ -37,6 +37,7 @@ jQuery(function ($) {
     paginator: { current_page: 1, last_page: 1, per_page: 20, total: 0, from: 0, to: 0 },
     selectedTierId: 'all',
     search: '',
+    searchTimer: null,
     activeSpecialist: null,
     modalMode: null, // 'assign' | 'schedule' | 'routing'
     saving: false
@@ -173,7 +174,9 @@ jQuery(function ($) {
 
   function loadFallbackSpecialists(page) {
     if (state.selectedTierId !== 'all') {
-      apiRequest('GET', 'specialists', { service_tier_id: Number(state.selectedTierId) })
+      var tierParams = { service_tier_id: Number(state.selectedTierId), page: page };
+      if ($.trim(state.search)) tierParams.search = $.trim(state.search);
+      apiRequest('GET', 'specialists', tierParams)
         .done(function (res) {
           applySpecialistResponse(res);
         })
