@@ -9,16 +9,16 @@
   <?php include __DIR__ . '/../../includes/page-visual-banner.php'; ?>
   <div class="metric-grid compact-metrics">
     <article class="metric-card"><span>Sent today</span>
-      <h3>18,426</h3><small>Across all channels</small>
+      <h3>0</h3><small>Across all channels</small>
     </article>
     <article class="metric-card"><span>Delivery rate</span>
       <h3>98.4%</h3><small>â†‘ 0.7% this week</small>
     </article>
     <article class="metric-card"><span>Action rate</span>
-      <h3>71.2%</h3><small>Opened or acknowledged</small>
+      <h3>0.0%</h3><small>Opened or acknowledged</small>
     </article>
     <article class="metric-card"><span>Failed</span>
-      <h3>296</h3><small>Queued for retry</small>
+      <h3>0</h3><small>Queued for retry</small>
     </article>
   </div>
   <div class="ops-grid">
@@ -27,7 +27,7 @@
         <div>
           <h3>Message templates</h3>
           <p>Approved patient and clinician communications</p>
-        </div><button class="link-btn demo-action" data-message="Template editor opened">Manage templates</button>
+        </div><button class="link-btn" type="button" id="manageMessageTemplates">Manage templates</button>
       </div>
       <div class="template-grid" id="templateGrid"></div>
     </article>
@@ -42,3 +42,39 @@
     </article>
   </div>
 </section>
+
+<div class="modal" id="notificationTemplateModal" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="notificationTemplateTitle">
+  <div class="modal-card">
+    <div class="modal-head">
+      <div><span class="eyebrow" id="notificationTemplateEyebrow">MESSAGE TEMPLATE</span>
+        <h3 id="notificationTemplateTitle">Edit message template</h3>
+      </div>
+      <button type="button" id="closeNotificationTemplate" aria-label="Close modal">&times;</button>
+    </div>
+    <form id="notificationTemplateForm" novalidate>
+      <div class="modal-body" id="notificationTemplateBody"></div>
+      <div class="modal-foot" id="notificationTemplateFoot">
+        <button type="button" class="secondary-btn" id="cancelNotificationTemplate">Cancel</button>
+        <button type="submit" class="primary-small" id="saveNotificationTemplate">Save new version</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="modal" id="sendCommunicationModal" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="sendCommunicationTitle">
+  <div class="modal-card">
+    <div class="modal-head">
+      <div><span class="eyebrow">COMMUNICATIONS</span>
+        <h3 id="sendCommunicationTitle">Send communication</h3>
+      </div>
+      <button type="button" id="closeSendCommunication" aria-label="Close modal">&times;</button>
+    </div>
+    <form id="sendCommunicationForm" novalidate>
+      <div class="modal-body" id="sendCommunicationBody"></div>
+      <div class="modal-foot">
+        <button type="button" class="secondary-btn" id="cancelSendCommunication">Cancel</button>
+        <button type="submit" class="primary-small" id="submitSendCommunication">Queue message</button>
+      </div>
+    </form>
+  </div>
+</div>
