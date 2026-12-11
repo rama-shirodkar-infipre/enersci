@@ -385,8 +385,8 @@
       var body = '<div class="translation-editor"><article class="profile-card"><h3>Translation catalogue</h3><p class="profile-note">' + safe(locale.name || locale.code) + ' • ' + safe(locale.code) + '</p><div class="form-grid">' +
         '<label class="span-2">Existing entry<select id="translationEntrySelect"><option value=\"\">New translation</option>' + options + '</select></label>' +
         '<input id="translationEntryId" type="hidden\"><label>Application<select id="translationApplication"><option value=\"admin_web\">Administration web</option><option value=\"patient_mobile_app\">Patient mobile app</option><option value=\"cardiologist_mobile_app\">Cardiologist mobile app</option></select></label>' +
-        '<label>Module<select id="translationModule"><option value=\"common_navigation\">Common navigation</option><option value=\"consultations\">Consultations</option><option value=\"payments\">Payments</option><option value=\"clinical_records\">Clinical records</option></select></label>' +
-        '<label class="span-2">Source text<input id="translationSource\" maxlength=\"160\" placeholder=\"Consultation request\"></label>' +
+        '<label>Module<input id="translationModule" maxlength="55" placeholder="e.g. settings"></label>' +
+        '<label class="span-2">Source text<input id="translationSource\" maxlength=\"10000\" placeholder=\"Consultation request\"></label>' +
         '<label class="span-2">' + safe(locale.name || locale.code) + ' translation<input id="translationValue\" maxlength=\"10000\"></label>' +
         '<label class="span-2">Translator note<textarea id="translationNote\" maxlength=\"2000\"></textarea></label>' +
         '<p class="inline-error span-2" id="translationEntryState\">New draft</p></div></article></div>';
@@ -418,7 +418,7 @@
       document.querySelector('#submitSettingsAction').type = 'submit';
       var select = actionBody.querySelector('#translationEntrySelect');
       actionBody.querySelector('#translationSource').addEventListener('input', function () {
-        if (!actionBody.querySelector('#translationEntryId').value) translationKey.value = this.value.trim();
+        if (!actionBody.querySelector('#translationEntryId').value) translationKey.value = this.value.trim().toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 160) || 'translation';
       });
       select.addEventListener('change', function () {
         var entry = select.value === '' ? null : state.translationEntries[Number(select.value)];
