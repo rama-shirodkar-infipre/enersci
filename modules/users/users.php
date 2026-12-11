@@ -30,4 +30,12 @@
                   <form id="roleEditorForm"><div class="modal-body" id="roleDialogBody"></div><div class="modal-foot" id="roleDialogFoot"></div></form>
             </div>
       </div>
+      <div class="history-modal" id="historyModal" aria-hidden="true">
+            <div class="history-shell">
+                  <header class="history-head"><div><span class="eyebrow" id="historyType">RECORD HISTORY</span><h2 id="historyTitle">Record</h2><p id="historySubtitle"></p></div><div class="history-head-actions"><span class="integrity-chip"><i></i> Append-only trail</span><button type="button" id="closeHistory" aria-label="Close history">×</button></div></header>
+                  <div class="history-summary" id="historySummary"></div>
+                  <nav class="history-tabs" id="historyTabs" aria-label="History views"><button type="button" class="active" data-history-tab="overview">Overview</button><button type="button" data-history-tab="timeline">Complete timeline</button><button type="button" data-history-tab="changes">Field changes</button><button type="button" data-history-tab="access">Access &amp; disclosures</button><button type="button" data-history-tab="related">Related records</button></nav>
+                  <main class="history-content" id="historyContent"></main>
+            </div>
+      </div>
 </section>
