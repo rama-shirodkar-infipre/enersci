@@ -164,7 +164,7 @@ jQuery(function ($) {
     $recordingList.html('<p class="profile-note" style="padding:18px;">Loading ECG recordings...</p>');
 
     var params = { page: page };
-    if (state.filter === 'poor') params.signal_quality = 'poor';
+    if (state.filter === 'poor') params.signal_quality = 'poor,rejected,pending';
     else if (state.filter === 'failed') params.state = 'failed';
     else if (state.filter === 'uploading') params.state = 'uploading';
 
@@ -199,38 +199,31 @@ jQuery(function ($) {
   }
 
   function loadSidebarStats() {
-    // Recording counts across states/qualities (real paginator totals)
-    $.when(
-      apiRequest('GET', 'admin/ecg-recordings', { page: 1 }),
-      apiRequest('GET', 'admin/ecg-recordings', { page: 1, signal_quality: 'poor' }),
-      apiRequest('GET', 'admin/ecg-recordings', { page: 1, state: 'failed' }),
-      apiRequest('GET', 'admin/ecg-recordings', { page: 1, state: 'uploading' }),
-      apiRequest('GET', 'admin/ecg-recordings', { page: 1, state: 'available' })
-    ).done(function (allRes, poorRes, failedRes, upRes, availRes) {
-      var allTotal = (allRes[0] && allRes[0].total) || 0;
-      var poorTotal = (poorRes[0] && poorRes[0].total) || 0;
-      var failedTotal = (failedRes[0] && failedRes[0].total) || 0;
-      var upTotal = (upRes[0] && upRes[0].total) || 0;
-
+    apiRequest('GET', 'admin/ecg-recordings', { page: 1 }).done(function (res) {
+      var counts = (res && res.global_counts) || {};
+      var allTotal = Number(counts.total || 0);
+      var poorTotal = Number(counts.needs_review_count || 0);
+      var failedTotal = Number(counts.failed_count || 0);
+      var upTotal = Number(counts.uploading_count || 0);
       $('#ecgTabAllCount').text(allTotal).prop('hidden', false);
       $('#ecgTabReviewCount').text(poorTotal).prop('hidden', false);
       $('#ecgTabFailedCount').text(failedTotal).prop('hidden', false);
-
       $('#ecgExPoorCount').text(poorTotal + ' recording(s)');
       $('#ecgExFailedCount').text(failedTotal + ' recording(s)');
       $('#ecgExUploadingCount').text(upTotal + ' recording(s)');
       $('#ecgExceptionsTotal').text((poorTotal + failedTotal + upTotal) + ' open');
     });
 
-    // Gateway live uptime/connected/degraded/offline telemetry is pending in backend
-    apiRequest('GET', 'admin/devices', { page: 1 })
+    apiRequest('GET', 'admin/ecg-monitoring/summary')
       .done(function (res) {
-        var list = (res && Array.isArray(res.data)) ? res.data : [];
-        var total = Number((res && res.total) || list.length);
-        $('#ecgDevConnected').text('—');
-        $('#ecgDevDegraded').text('—');
-        $('#ecgDevOffline').text('—');
-        $('#ecgNetworkPill').text(total > 0 ? 'Healthy' : 'No devices').attr('class', 'pill ' + (total > 0 ? 'green-pill' : 'amber-pill'));
+        var s = (res && res.data) || {};
+        $('#ecgUptimeVal').text(s.uptime_percent == null ? '—' : s.uptime_percent + '%');
+        $('#ecgDevConnected').text(Number(s.connected_count || 0));
+        $('#ecgDevDegraded').text(Number(s.degraded_count || 0));
+        $('#ecgDevOffline').text(Number(s.offline_count || 0));
+        $('#ecgPeakForecast').text(Number(s.expected_peak_recordings_per_day || 0) + '/day');
+        $('#ecgNetworkPill').text(s.total_devices ? 'Live' : 'No devices').attr('class', 'pill ' + (s.connected_count ? 'green-pill' : 'amber-pill'));
+        $('#ecgGatewayBadge').attr('title', 'Expected peak: ' + Number(s.expected_peak_recordings_per_day || 0) + ' recordings/day');
       })
       .fail(function () {
         $('#ecgNetworkPill').text('Unavailable').attr('class', 'pill red-pill');
@@ -434,6 +427,14 @@ jQuery(function ($) {
   function openRecordModal(id) {
     var rec = findRecording(id);
     if (!rec) return;
+    if (!rec._adminDetailLoaded) {
+      apiRequest('GET', 'admin/ecg-recordings/' + encodeURIComponent(id)).done(function (res) {
+        if (res && res.data) $.extend(rec, res.data);
+        rec._adminDetailLoaded = true;
+        openRecordModal(id);
+      }).fail(function () { rec._adminDetailLoaded = true; openRecordModal(id); });
+      return;
+    }
 
     $recordEyebrow.text('ECG MANIFEST • ' + ecgCode(rec));
     $recordTitle.text(patientDisplayName(rec) + ' • ' + (rec.lead_configuration || 'ECG'));
@@ -451,6 +452,10 @@ jQuery(function ($) {
         ['PATIENT', esc(patientDisplayName(rec)) + ' (' + esc(patientCode(rec)) + ')'],
         ['STATE', statusPill(rec.state)],
         ['SIGNAL QUALITY', statusPill(rec.signal_quality)],
+        ['HEART RATE / BATTERY / QUALITY', esc((rec.heart_rate_bpm == null ? '—' : rec.heart_rate_bpm + ' BPM') + ' / ' + (rec.battery_percent == null ? '—' : rec.battery_percent + '%') + ' / ' + (rec.quality_percent == null ? '—' : rec.quality_percent + '%'))],
+        ['PATIENT DETAILS', esc([rec.patient && rec.patient.gender, rec.patient && rec.patient.birth_date, rec.patient && rec.patient.region].filter(Boolean).join(' • ') || '—')],
+        ['WAVEFORM STATUS', esc(rec.waveform ? rec.waveform.upload_status + ' / scan ' + rec.waveform.scan_status : 'Not uploaded')],
+        ['LINKED CONSULTATIONS', esc((rec.consultations || []).map(function (c) { return 'CONS-' + c.id + ' (' + c.state + (c.clinician_name ? ', ' + c.clinician_name : '') + ')'; }).join('; ') || 'None')],
         ['LEAD CONFIGURATION', esc(rec.lead_configuration || '—')],
         ['SAMPLING RATE', esc(rec.sampling_rate ? rec.sampling_rate + ' Hz' : '—')],
         ['SAMPLES / DURATION', esc((rec.sample_count || 0) + ' samples (' + formatDuration(rec.duration_ms) + ')')],

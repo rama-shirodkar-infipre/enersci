@@ -115,6 +115,7 @@
           <div class="ring-stats">
             <div><span><i class="green-bg"></i>Connected</span><strong id="ecgDevConnected">—</strong></div>
             <div><span><i class="amber-bg"></i>Degraded</span><strong id="ecgDevDegraded">—</strong></div>
+            <div><span>Expected peak</span><strong id="ecgPeakForecast">—</strong></div>
             <div><span><i class="gray-bg"></i>Offline</span><strong id="ecgDevOffline">—</strong></div>
           </div>
         </div>
