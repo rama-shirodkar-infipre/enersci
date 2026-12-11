@@ -349,9 +349,7 @@ jQuery(function ($) {
           return '<option value="' + esc(r.id) + '">' + esc(r.name) + '</option>';
         }).join('');
         $('#ptRegion').html(opts);
-        initSelect2($('#ptGender'), $.extend({ placeholder: 'Select gender' }, modalOpts));
-    initSelect2($('#ptBloodGroup'), $.extend({ placeholder: 'Select blood group' }, modalOpts));
-    initSelect2($('#ptRegion'), $.extend({ placeholder: 'Select region' }, modalOpts));
+        initSelect2($('#ptRegion'), $.extend({ placeholder: 'Select region' }, modalOpts));
       })
       .fail(function () {
         $('#ptRegion').html('<option value="">Unavailable</option>');

@@ -2403,7 +2403,7 @@ tbody tr:hover {
 
 .toast {
     position: fixed;
-    z-index: 120;
+    z-index: 140;
     right: 24px;
     top: -100px;
     background: white;
@@ -3386,7 +3386,7 @@ tbody tr:hover {
 
 .modal {
     position: fixed;
-    z-index: 110;
+    z-index: 132;
     inset: 0;
     display: grid;
     place-items: center;
@@ -3679,7 +3679,7 @@ tbody tr:hover {
 
 .history-modal {
     position: fixed;
-    z-index: 115;
+    z-index: 128;
     inset: 0;
     display: grid;
     place-items: center;
@@ -8303,7 +8303,7 @@ tbody tr:hover {
 }
 
 .select2-container--open {
-    z-index: 120;
+    z-index: 135;
 }
 
 .select2-dropdown {
@@ -8337,4 +8337,22 @@ tbody tr:hover {
 
 #actionModal .modal-card {
     width: min(800px, calc(100% - 30px));
+}
+
+select.select2-hidden-accessible {
+    position: absolute !important;
+    width: 1px !important;
+    height: 1px !important;
+    padding: 0 !important;
+    margin: -1px !important;
+    overflow: hidden !important;
+    clip: rect(0, 0, 0, 0) !important;
+    clip-path: inset(50%) !important;
+    white-space: nowrap !important;
+    pointer-events: none !important;
+    border: 0 !important;
+}
+
+[hidden] {
+    display: none !important;
 }

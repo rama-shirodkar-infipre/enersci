@@ -48,5 +48,12 @@ jQuery(function ($) {
     window.refreshSidebarCounts = loadSidebarCounts;
     loadSidebarCounts();
 
+    // Prevent <label> click from opening the hidden native <select> alongside Select2
+    $(document).on('click', 'label', function (e) {
+        if ($(this).children('select.select2-hidden-accessible').length) {
+            e.preventDefault();
+        }
+    });
+
     $('#signOutBtn').on('click', signOut);
 });
