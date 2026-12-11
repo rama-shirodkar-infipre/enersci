@@ -9,16 +9,16 @@
   <?php include __DIR__ . '/../../includes/page-visual-banner.php'; ?>
   <div class="metric-grid compact-metrics">
     <article class="metric-card"><span>Sent today</span>
-      <h3>0</h3><small>Across all channels</small>
+      <h3>Loading...</h3><small>Across all channels</small>
     </article>
     <article class="metric-card"><span>Delivery rate</span>
-      <h3>98.4%</h3><small>â†‘ 0.7% this week</small>
+      <h3>Loading...</h3><small>Today</small>
     </article>
     <article class="metric-card"><span>Action rate</span>
-      <h3>0.0%</h3><small>Opened or acknowledged</small>
+      <h3>Loading...</h3><small>Opened or acknowledged</small>
     </article>
     <article class="metric-card"><span>Failed</span>
-      <h3>0</h3><small>Queued for retry</small>
+      <h3>Loading...</h3><small>Queued for retry</small>
     </article>
   </div>
   <div class="ops-grid">
@@ -29,7 +29,7 @@
           <p>Approved patient and clinician communications</p>
         </div><button class="link-btn" type="button" id="manageMessageTemplates">Manage templates</button>
       </div>
-      <div class="template-grid" id="templateGrid"></div>
+      <div class="template-grid" id="templateGrid">Loading message templates...</div>
     </article>
     <article class="panel padded">
       <div class="panel-title">

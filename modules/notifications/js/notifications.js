@@ -158,10 +158,7 @@
   function loadCommunicationSummary() {
     var values = page.querySelectorAll('.compact-metrics .metric-card h3');
     if (!values.length) return;
-    values[0].textContent = '0';
-    values[1].textContent = '0.0%';
-    values[2].textContent = '0.0%';
-    values[3].textContent = '0';
+    values.forEach(function (value) { value.textContent = 'Loading...'; });
     templateRequest('GET', 'admin/communications/summary')
       .done(function (response) {
         var summary = response && response.data ? response.data : {};
@@ -170,7 +167,12 @@
         values[2].textContent = Number(summary.action_rate || 0).toFixed(1) + '%';
         values[3].textContent = Number(summary.failed || 0).toLocaleString();
       })
-      .fail(function () { values.forEach(function (value) { value.textContent = '—'; }); });
+      .fail(function () {
+        values[0].textContent = '0';
+        values[1].textContent = '0.0%';
+        values[2].textContent = '0.0%';
+        values[3].textContent = '0';
+      });
   }
 
   function deliveryTime(value) {
@@ -342,6 +344,10 @@
   }
 
   function loadTemplatePage(pageNumber, rows) {
+    if (pageNumber === 1) {
+      var grid = page.querySelector('#templateGrid');
+      if (grid) grid.textContent = 'Loading message templates...';
+    }
     templateRequest('GET', 'admin/notification-templates', { per_page: 100, page: pageNumber })
       .done(function (response) {
         var pageData = response && response.data ? response.data : {};
@@ -685,7 +691,18 @@
     loadCommunicationSummary();
     loadDeliveryActivity();
   }
-  else if (window.showToast) window.showToast('Message templates', 'Sign in with an admin account to load templates.');
+  else {
+    var summaryValues = page.querySelectorAll('.compact-metrics .metric-card h3');
+    if (summaryValues.length >= 4) {
+      summaryValues[0].textContent = '0';
+      summaryValues[1].textContent = '0.0%';
+      summaryValues[2].textContent = '0.0%';
+      summaryValues[3].textContent = '0';
+    }
+    var templateGrid = page.querySelector('#templateGrid');
+    if (templateGrid) templateGrid.textContent = 'Sign in with an admin account to load templates.';
+    if (window.showToast) window.showToast('Message templates', 'Sign in with an admin account to load templates.');
+  }
 
   const seed = {
     cardiologists: { target: '#doctorRows', rows: [['Dr. Joyce Mrema', 'MCT-45821', 'Dar es Salaam', 'Available', '842', '4.9', 'Verified'], ['Dr. Amani Kweka', 'MCT-39102', 'Arusha', 'In consultation', '716', '4.8', 'Verified'], ['Dr. Sophia Nnko', 'MCT-51287', 'Dodoma', 'Available', '604', '4.9', 'Verified'], ['Dr. Leah Kimaro', 'MCT-53641', 'Kilimanjaro', 'Pending review', '0', '—', 'Pending']] },

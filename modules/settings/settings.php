@@ -4,7 +4,7 @@
     <div><span class="eyebrow">PLATFORM GOVERNANCE</span>
       <h2>Settings & audit</h2>
       <p>Service configuration, policies, consent controls and accountable system activity.</p>
-    </div><button class="primary-small demo-action" data-message="Configuration changes saved">Save configuration</button>
+    </div><button class="primary-small" id="savePlatformConfiguration">Save configuration</button>
   </div>
   <?php include __DIR__ . '/../../includes/page-visual-banner.php'; ?>
   <div class="settings-tabs" id="settingsTabs"><button class="active" data-panel="configuration">Configuration</button><button data-panel="audit">Audit log</button><button data-panel="consent">Consent & privacy</button><button data-panel="integrations">Integrations</button><button data-panel="languages">Languages</button></div>
@@ -17,9 +17,9 @@
             <p>Prototype service and pricing controls</p>
           </div>
         </div>
-        <div class="form-grid"><label>Immediate consultation fee<input value="TZS 75,000"></label><label>Scheduled consultation fee<input value="TZS 50,000"></label><label>Assignment timeout<select>
+        <div class="form-grid"><label>Immediate consultation fee<input data-settings-field="immediate_fee" value="TZS 75,000"></label><label>Scheduled consultation fee<input data-settings-field="scheduled_fee" value="TZS 50,000"></label><label>Assignment timeout<select data-settings-field="assignment_timeout">
               <option>3 minutes</option>
-            </select></label><label>Report target<select>
+            </select></label><label>Report target<select data-settings-field="report_target">
               <option>30 minutes</option>
             </select></label></div>
       </article>
@@ -30,7 +30,7 @@
             <p>Regions and operating parameters</p>
           </div>
         </div>
-        <div class="switch-list"><label><span>Dar es Salaam<small>Full service</small></span><input type="checkbox" checked></label><label><span>Arusha<small>Full service</small></span><input type="checkbox" checked></label><label><span>Dodoma<small>Full service</small></span><input type="checkbox" checked></label><label><span>Mwanza<small>ECG + scheduled care</small></span><input type="checkbox" checked></label></div>
+        <div class="switch-list" id="regionServiceAvailability"><label><span>Dar es Salaam<small>Full service</small></span><input type="checkbox" data-region-name="Dar es Salaam" checked></label><label><span>Arusha<small>Full service</small></span><input type="checkbox" data-region-name="Arusha" checked></label><label><span>Dodoma<small>Full service</small></span><input type="checkbox" data-region-name="Dodoma" checked></label><label><span>Mwanza<small>ECG + scheduled care</small></span><input type="checkbox" data-region-name="Mwanza" checked></label></div>
       </article>
     </div>
   </div>
@@ -55,7 +55,7 @@
           <option>User</option>
           <option>Device</option>
           <option>Facility</option>
-        </select><button class="filter-btn demo-action" data-message="Audit log exported">Export audit log</button>
+        </select><button class="filter-btn" id="exportAuditLog">Export audit log</button>
       </div>
       <div class="table-scroll">
         <table>
@@ -85,11 +85,7 @@
             <p>Current approved consent versions</p>
           </div>
         </div>
-        <div class="policy-list">
-          <div><strong>Terms of care</strong><span>v2.1 â€¢ Effective 01 Nov 2026</span><button class="link-btn demo-action" data-message="Consent document opened">View</button></div>
-          <div><strong>ECG data processing</strong><span>v1.4 â€¢ Effective 15 Oct 2026</span><button class="link-btn demo-action" data-message="Consent document opened">View</button></div>
-          <div><strong>Teleconsultation consent</strong><span>v1.2 â€¢ Effective 01 Oct 2026</span><button class="link-btn demo-action" data-message="Consent document opened">View</button></div>
-        </div>
+        <div class="policy-list" id="policyList"><div><strong>Loading consent policies...</strong></div></div>
       </article>
       <article class="panel padded">
         <div class="panel-title">
@@ -98,12 +94,12 @@
             <p>Operational data-protection settings</p>
           </div>
         </div>
-        <div class="switch-list"><label><span>Require consent before ECG<small>Applied to all patients</small></span><input type="checkbox" checked></label><label><span>Mask data in exports<small>Unless specifically authorised</small></span><input type="checkbox" checked></label><label><span>Session timeout<small>15 minutes of inactivity</small></span><input type="checkbox" checked></label></div>
+        <div class="switch-list" id="privacyControls"><label><span>Require consent before ECG<small>Applied to all patients</small></span><input type="checkbox" data-privacy-key="require_consent_before_ecg" checked></label><label><span>Mask data in exports<small>Unless specifically authorised</small></span><input type="checkbox" data-privacy-key="mask_data_in_exports" checked></label><label><span>Session timeout<small>15 minutes of inactivity</small></span><input type="checkbox" data-privacy-key="session_timeout_enabled" checked></label></div>
       </article>
     </div>
   </div>
   <div class="settings-panel" data-settings-panel="integrations">
-    <div class="integration-grid" id="integrationGrid"></div>
+    <div class="integration-grid" id="integrationGrid"><article class="panel padded"><p>Loading integrations...</p></article></div>
   </div>
   <div class="settings-panel" data-settings-panel="languages">
     <div class="language-admin-head">
@@ -113,12 +109,12 @@
       </div><button class="primary-small" id="addPlatformLanguage"><span data-icon="plus"></span>Add language</button>
     </div>
     <div class="language-summary">
-      <article><strong>3</strong><span>Enabled languages</span></article>
-      <article><strong>Kiswahili</strong><span>Primary language</span></article>
-      <article><strong>96%</strong><span>Translation coverage</span></article>
-      <article><strong>2</strong><span>Applications synchronised</span></article>
+      <article><strong>Loading...</strong><span>Enabled languages</span></article>
+      <article><strong>Loading...</strong><span>Primary language</span></article>
+      <article><strong>Loading...</strong><span>Translation coverage</span></article>
+      <article><strong>Loading...</strong><span>Applications synchronised</span></article>
     </div>
-    <div class="language-register" id="languageRegister"></div>
+    <div class="language-register" id="languageRegister"><p>Loading locales...</p></div>
     <div class="language-admin-note"><span data-icon="shield"></span>
       <div><strong>Controlled publishing workflow</strong>
         <p>New or edited translations remain in draft until an authorised administrator reviews and publishes them. Every change creates an audit-history entry.</p>
@@ -126,3 +122,10 @@
     </div>
   </div>
 </section>
+
+<div class="modal" id="settingsActionModal" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="settingsActionTitle">
+  <div class="modal-card">
+    <div class="modal-head"><div><span class="eyebrow" id="settingsActionEyebrow">PLATFORM GOVERNANCE</span><h3 id="settingsActionTitle"></h3></div><button type="button" id="closeSettingsAction" aria-label="Close modal">&times;</button></div>
+    <form id="settingsActionForm" novalidate><div class="modal-body" id="settingsActionBody"></div><div class="modal-foot" id="settingsActionFoot"><button type="button" class="secondary-btn" id="cancelSettingsAction">Cancel</button><button type="submit" class="primary-small" id="submitSettingsAction">Save</button></div></form>
+  </div>
+</div>
