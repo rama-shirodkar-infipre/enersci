@@ -45,6 +45,67 @@
     { title: 'Role created', detail: `${role[2]} assigned • ${role[3]}`, time: '07 Nov 2026' },
     { title: 'Access review completed', detail: 'Role permissions reviewed by Platform Administrator', time: '09 Nov 2026' }
   ]);
+  const historyRecords = new Map();
+  const historyEvents = new Map();
+  users.forEach((user, index) => {
+    const id = `USR-${String(index + 101).padStart(4, '0')}`;
+    historyRecords.set(`User|${id}`, { type: 'User', id, title: user[0], status: user[6], details: [['Email', user[1]], ['Role', user[2]], ['Scope', user[3]], ['Last active', user[4]], ['MFA', user[5]], ['Account status', user[6]], ['Session policy', '15 minute timeout'], ['Privileged access', index < 2 ? 'Yes' : 'No']], related: [['Role', roles[index % roles.length][0]]] });
+    historyEvents.set(`User|${id}`, [
+      { action: 'Created user account', operation: 'Create', reason: 'Authorised platform onboarding', actor: 'System onboarding', role: 'Automated service', at: '07 Nov 2026, 08:12', changes: [['Record state', 'Not created', 'Created']] },
+      { action: 'Reviewed access and identity', operation: 'Review', reason: 'Identity and least-privilege access review', actor: 'Asha Mwakalinga', role: 'Platform Administrator', at: '09 Nov 2026, 10:26', changes: [] }
+    ]);
+  });
+  roles.forEach((role, index) => {
+    historyRecords.set(`Role|${role[0]}`, { type: 'Role', id: role[0], title: role[1], status: 'Active', details: [['Assigned users', role[2]], ['Access scope', roleScopes[index]], ['Permission scope', role[3]], ['Permission count', '15 permissions'], ['MFA requirement', 'Mandatory'], ['Privileged role', index === 0 ? 'Yes' : 'No'], ['Last permission review', '09 Nov 2026'], ['Approval owner', 'Platform Administrator']], related: users.filter(user => user[2] === role[1]).slice(0, 3).map(user => ['User', `USR-${String(users.indexOf(user) + 101).padStart(4, '0')}`]) });
+    historyEvents.set(`Role|${role[0]}`, roleHistory[index].map((entry, eventIndex) => ({ action: entry.title, operation: eventIndex === 0 ? 'Create' : 'Review', reason: entry.detail, actor: eventIndex === 0 ? 'System onboarding' : 'Asha Mwakalinga', role: eventIndex === 0 ? 'Automated service' : 'Platform Administrator', at: eventIndex === 0 ? '07 Nov 2026, 08:12' : '09 Nov 2026, 10:26', changes: eventIndex === 0 ? [['Record state', 'Not created', 'Created']] : [] })));
+  });
+  let currentHistory = null;
+  let currentHistoryTab = 'overview';
+  const historyModal = $('#historyModal');
+  const historyBackdrop = document.querySelector('#backdrop');
+  const historyFor = record => (historyEvents.get(`${record.type}|${record.id}`) || []).map((event, index) => ({ ...event, eventId: `AUD-${record.id.replace(/\W/g, '')}-${String(index + 1).padStart(3, '0')}`, outcome: 'Success', source: 'Web administration portal', ip: '102.86.14.***', purpose: record.type === 'User' ? 'Security operations' : 'Access governance', trace: `trc-${record.id.toLowerCase()}-${index + 41}` })).sort((a, b) => b.at.localeCompare(a.at));
+  const renderHistoryTab = () => {
+    if (!currentHistory) return;
+    const record = currentHistory;
+    const events = historyFor(record);
+    let content = '';
+    if (currentHistoryTab === 'overview') {
+      content = `<div class="history-overview"><section><div class="history-section-head"><div><h3>Current record</h3><p>Authoritative prototype values and provenance context</p></div></div><div class="detail-grid">${record.details.map(([label, value]) => `<div><small>${safe(label.toUpperCase())}</small><strong>${safe(value)}</strong></div>`).join('')}</div></section><aside><h3>Provenance statement</h3><p>This version is derived from ${events.length} recorded activities. Its latest state was produced by <strong>${safe(events[0]?.actor || 'No recorded actor')}</strong> through the <strong>${safe(events[0]?.source || 'administration portal')}</strong>.</p><div class="provenance-card"><span data-icon="shield"></span><div><strong>Integrity evidence</strong><small>Trace ${safe(events[0]?.trace || '—')}<br>Event ${safe(events[0]?.eventId || '—')}<br>Outcome ${safe(events[0]?.outcome || '—')}</small></div></div></aside></div>`;
+    } else if (currentHistoryTab === 'timeline') {
+      content = `<div class="audit-timeline">${events.map((event, index) => `<article><div class="timeline-marker"><i></i><span>${events.length - index}</span></div><div class="timeline-card"><header><div><strong>${safe(event.action)}</strong><small>${safe(event.eventId)} • ${safe(event.operation)}</small></div><span class="pill green-pill">${safe(event.outcome)}</span></header><p>${safe(event.reason)}</p><div class="event-meta"><span><b>When</b>${safe(event.at)}</span><span><b>Who</b>${safe(event.actor)} • ${safe(event.role)}</span><span><b>Where</b>${safe(event.source)} • ${safe(event.ip)}</span><span><b>Why</b>${safe(event.purpose)}</span><span><b>Trace</b>${safe(event.trace)}</span></div></div></article>`).join('')}</div>`;
+    } else if (currentHistoryTab === 'changes') {
+      const changes = events.flatMap(event => event.changes.map(change => ({ ...event, field: change[0], oldValue: change[1], newValue: change[2] })));
+      content = `<div class="history-section-head"><div><h3>Field-level changes</h3><p>Before-and-after values retained separately from the immutable event log</p></div></div><div class="table-scroll"><table><thead><tr><th>Changed at</th><th>Field</th><th>Previous value</th><th>New value</th><th>Changed by</th><th>Reason</th></tr></thead><tbody>${changes.length ? changes.map(change => `<tr><td>${safe(change.at)}</td><td><strong>${safe(change.field)}</strong></td><td><span class="old-value">${safe(change.oldValue)}</span></td><td><span class="new-value">${safe(change.newValue)}</span></td><td>${safe(change.actor)}<small class="table-sub">${safe(change.role)}</small></td><td>${safe(change.reason)}</td></tr>`).join('') : '<tr><td colspan="6">No field values changed after creation.</td></tr>'}</tbody></table></div>`;
+    } else if (currentHistoryTab === 'access') {
+      content = `<div class="history-section-head"><div><h3>Access and disclosure accounting</h3><p>Access log including purpose, source and outcome</p></div></div><div class="table-scroll"><table><thead><tr><th>Accessed at</th><th>Actor</th><th>Purpose</th><th>Channel / source</th><th>Outcome</th><th>Trace ID</th></tr></thead><tbody>${events.map(event => `<tr><td>${safe(event.at)}</td><td><strong>${safe(event.actor)}</strong><small class="table-sub">${safe(event.role)}</small></td><td>${safe(event.purpose)}</td><td>${safe(event.source)}<small class="table-sub">${safe(event.ip)}</small></td><td><span class="pill green-pill">${safe(event.outcome)}</span></td><td><code>${safe(event.trace)}</code></td></tr>`).join('')}</tbody></table></div>`;
+    } else {
+      content = `<div class="history-section-head"><div><h3>Related records</h3><p>Trace users and roles connected to this access record</p></div></div><div class="related-grid">${record.related.length ? record.related.map(([type, id]) => { const related = historyRecords.get(`${type}|${id}`); return `<button type="button" data-history="${safe(type)}|${safe(id)}"><small>${safe(type.toUpperCase())}</small><strong>${safe(id)}</strong><p>${safe(related?.title || 'Linked access record')}</p><em>Open full history →</em></button>`; }).join('') : '<p>No related records are linked.</p>'}</div>`;
+    }
+    $('#historyContent').innerHTML = content;
+  };
+  const showHistory = (type, id, tab = 'overview') => {
+    const record = historyRecords.get(`${type}|${id}`);
+    if (!record || !historyModal) return;
+    currentHistory = record;
+    currentHistoryTab = tab;
+    const events = historyFor(record);
+    $('#historyType').textContent = `${type.toUpperCase()} • ${id}`;
+    $('#historyTitle').textContent = record.title;
+    $('#historySubtitle').textContent = `Complete record provenance, activity and access accountability • Current status: ${record.status}`;
+    $('#historySummary').innerHTML = `<div><small>RECORD STATUS</small><span class="pill green-pill">${safe(record.status)}</span></div><div><small>AUDIT EVENTS</small><strong>${events.length}</strong></div><div><small>LAST ACTIVITY</small><strong>${safe(events[0]?.at || '—')}</strong></div><div><small>INTEGRITY</small><strong class="integrity-ok">Verified chain</strong></div><div><small>CLASSIFICATION</small><strong>Restricted operational</strong></div>`;
+    $$('#historyTabs button').forEach(button => button.classList.toggle('active', button.dataset.historyTab === tab));
+    renderHistoryTab();
+    historyModal.classList.add('open');
+    historyModal.setAttribute('aria-hidden', 'false');
+    historyBackdrop?.classList.add('show');
+  };
+  const closeHistory = () => { historyModal?.classList.remove('open'); historyModal?.setAttribute('aria-hidden', 'true'); historyBackdrop?.classList.remove('show'); currentHistory = null; };
+  $('#closeHistory')?.addEventListener('click', closeHistory);
+  $$('#historyTabs button').forEach(button => button.addEventListener('click', () => {
+    currentHistoryTab = button.dataset.historyTab;
+    $$('#historyTabs button').forEach(tab => tab.classList.toggle('active', tab === button));
+    renderHistoryTab();
+  }));
   const permissions = ['View patient profile', 'Edit patient demographics', 'View ECG recordings', 'Download ECG records', 'Create consultation', 'Assign cardiologist', 'Conduct consultation', 'Submit clinical report', 'Process refund', 'Approve settlement', 'Manage devices', 'Manage support tickets', 'Manage users', 'Manage roles', 'Export audit log'];
   const rolePermissions = {
     'Super Administrator': permissions.map(() => true),
@@ -88,8 +149,8 @@
   $('#closeUserInvite')?.addEventListener('click', closeInvite);
   $('#cancelUserInvite')?.addEventListener('click', closeInvite);
   $('#closeRoleDialog')?.addEventListener('click', closeRoleDialog);
-  backdrop?.addEventListener('click', () => { closeInvite(); closeRoleDialog(); });
-  document.addEventListener('keydown', event => { if (event.key === 'Escape') { closeInvite(); closeRoleDialog(); } });
+  backdrop?.addEventListener('click', () => { closeInvite(); closeRoleDialog(); closeHistory(); });
+  document.addEventListener('keydown', event => { if (event.key === 'Escape') { closeInvite(); closeRoleDialog(); closeHistory(); } });
   $('#userInviteForm')?.addEventListener('submit', event => { event.preventDefault(); closeInvite(); notify('Invitation prepared for this demonstration. No invitation was sent.'); event.currentTarget.reset(); });
   $('#roleEditorForm')?.addEventListener('submit', event => {
     event.preventDefault();
@@ -110,6 +171,11 @@
     const nextCount = nextPermissions.filter(Boolean).length;
     if (previousCount !== nextCount) changes.push(`Permissions changed from ${previousCount} to ${nextCount}`);
     roleHistory[index].push({ title: 'Role updated', detail: changes.join(' • ') || 'Role reviewed; no changes made', time: 'Just now' });
+    const roleRecord = historyRecords.get(`Role|${role[0]}`);
+    if (roleRecord) {
+      roleRecord.details = [['Assigned users', role[2]], ['Access scope', roleScopes[index]], ['Permission scope', role[3]], ['Permission count', `${nextCount} permissions`], ['MFA requirement', 'Mandatory'], ['Privileged role', index === 0 ? 'Yes' : 'No'], ['Last permission review', 'Just now'], ['Approval owner', 'Asha Mwakalinga']];
+      historyEvents.get(`Role|${role[0]}`).unshift({ action: 'Role updated', operation: 'Update', reason: changes.join(' • ') || 'Role reviewed; no changes made', actor: 'Asha Mwakalinga', role: 'Platform Administrator', at: `09 Nov 2026, ${new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`, changes: [['Permission scope', oldDescription, role[3]], ['Access scope', oldScope, roleScopes[index]]] });
+    }
     renderRoles();
     renderMatrix();
     closeRoleDialog();
@@ -122,7 +188,14 @@
     const roleIndex = roles.findIndex(role => role[1] === roleName);
     const permissionIndex = Number(checkbox.dataset.permissionIndex);
     rolePermissions[roleName][permissionIndex] = checkbox.checked;
-    if (roleIndex >= 0) roleHistory[roleIndex].push({ title: checkbox.checked ? 'Permission granted' : 'Permission revoked', detail: `${permissions[permissionIndex]} • Updated from the permission matrix`, time: 'Just now' });
+    if (roleIndex >= 0) {
+      const role = roles[roleIndex];
+      const action = checkbox.checked ? 'Permission granted' : 'Permission revoked';
+      roleHistory[roleIndex].push({ title: action, detail: `${permissions[permissionIndex]} • Updated from the permission matrix`, time: 'Just now' });
+      historyEvents.get(`Role|${role[0]}`).unshift({ action, operation: checkbox.checked ? 'Grant' : 'Revoke', reason: `${permissions[permissionIndex]} • Updated from the permission matrix`, actor: 'Asha Mwakalinga', role: 'Platform Administrator', at: `09 Nov 2026, ${new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`, changes: [['Permission', checkbox.checked ? 'Not granted' : 'Granted', checkbox.checked ? 'Granted' : 'Revoked']] });
+      const record = historyRecords.get(`Role|${role[0]}`);
+      if (record) record.details.find(detail => detail[0] === 'Permission count')[1] = `${rolePermissions[roleName].filter(Boolean).length} permissions`;
+    }
   });
   const seed = {
     cardiologists: { target: '#doctorRows', rows: [['Dr. Joyce Mrema', 'MCT-45821', 'Dar es Salaam', 'Available', '842', '4.9', 'Verified'], ['Dr. Amani Kweka', 'MCT-39102', 'Arusha', 'In consultation', '716', '4.8', 'Verified'], ['Dr. Sophia Nnko', 'MCT-51287', 'Dodoma', 'Available', '604', '4.9', 'Verified'], ['Dr. Leah Kimaro', 'MCT-53641', 'Kilimanjaro', 'Pending review', '0', '—', 'Pending']] },
@@ -156,10 +229,17 @@
   let seconds = 38;
   if ('users' === 'ecg') window.setInterval(() => { const node = $('#elapsed'); if (node) { seconds++; node.textContent = `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`; } }, 1000);
   page.addEventListener('click', event => {
+    const historyButton = event.target.closest('[data-history]');
+    if (historyButton) {
+      event.preventDefault();
+      const [type, id] = historyButton.dataset.history.split('|');
+      showHistory(type, id, historyButton.dataset.historyTabOpen || 'overview');
+      return;
+    }
     const roleEdit = event.target.closest('[data-role-edit]');
     if (roleEdit) { event.preventDefault(); openRoleDialog(Number(roleEdit.dataset.roleEdit), 'edit'); return; }
     const roleHistoryButton = event.target.closest('[data-role-history]');
-    if (roleHistoryButton) { event.preventDefault(); openRoleDialog(Number(roleHistoryButton.dataset.roleHistory), 'history'); return; }
+    if (roleHistoryButton) { event.preventDefault(); const role = roles[Number(roleHistoryButton.dataset.roleHistory)]; if (role) showHistory('Role', role[0]); return; }
     if (event.target.closest('[data-role-dialog-close]')) { event.preventDefault(); closeRoleDialog(); return; }
     const action = event.target.closest('.demo-action, [data-emergency-new], [data-facility-onboard], [data-modal], [data-message]');
     if (action) {
