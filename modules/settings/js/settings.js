@@ -348,7 +348,6 @@
     var key = body.querySelector('#translationKey');
     var value = body.querySelector('#translationValue');
     var note = body.querySelector('#translationNote');
-    var publish = actionFoot.querySelector('[data-modal-publish]');
     if (entry) {
       var parts = String(entry.namespace || '').split('.');
       application.value = entry.application || parts.shift() || 'admin_web';
@@ -358,7 +357,7 @@
       value.value = entry.value || '';
       note.value = entry.translator_note || '';
       body.querySelector('#translationEntryId').value = entry.id;
-      body.querySelector('#translationEntryState').textContent = 'Version ' + entry.version + ' • ' + entry.state;
+      body.querySelector('#translationEntryState').textContent = 'Version ' + entry.version + ' • ' + entry.state + ' • saves publish immediately';
     } else {
       application.value = 'admin_web';
       module.value = 'common_navigation';
@@ -367,11 +366,7 @@
       value.value = '';
       note.value = '';
       body.querySelector('#translationEntryId').value = '';
-      body.querySelector('#translationEntryState').textContent = 'New draft';
-    }
-    if (publish) {
-      publish.dataset.entryId = entry && entry.state === 'draft' ? entry.id : '';
-      publish.disabled = !entry || entry.state !== 'draft';
+      body.querySelector('#translationEntryState').textContent = 'New translation • publishes immediately';
     }
   }
 
@@ -390,7 +385,7 @@
         '<label class="span-2">' + safe(locale.name || locale.code) + ' translation<input id="translationValue\" maxlength=\"10000\"></label>' +
         '<label class="span-2">Translator note<textarea id="translationNote\" maxlength=\"2000\"></textarea></label>' +
         '<p class="inline-error span-2" id="translationEntryState\">New draft</p></div></article></div>';
-      openModal((locale.name || locale.code) + ' translations', body, 'Save draft translation', function () {
+      openModal((locale.name || locale.code) + ' translations', body, 'Publish translation', function () {
         var entryId = actionBody.querySelector('#translationEntryId').value;
         var payload = {
           application: actionBody.querySelector('#translationApplication').value,
@@ -399,14 +394,15 @@
           source_value: actionBody.querySelector('#translationSource').value.trim(),
           locale_id: locale.id,
           value: actionBody.querySelector('#translationValue').value,
-          translator_note: actionBody.querySelector('#translationNote').value.trim() || null
+          translator_note: actionBody.querySelector('#translationNote').value.trim() || null,
+          publish: true
         };
         if (!payload.translation_key || !payload.value.trim()) return notify('Translation required', 'Enter the source text and its translated value.');
         var saveMethod = entryId && state.translationEntries.some(function (entry) { return String(entry.id) === String(entryId) && entry.state === 'draft'; }) ? 'PATCH' : 'POST';
         var savePath = 'admin/translations' + (saveMethod === 'PATCH' ? '/' + encodeURIComponent(entryId) : '');
         apiRequest(saveMethod, savePath, payload).done(function () {
           closeModal();
-          notify('Translation draft saved', saveMethod === 'PATCH' ? 'The selected draft was updated.' : 'A new translation draft version was saved.');
+          notify('Translation published', saveMethod === 'PATCH' ? 'The selected draft is now live.' : 'The translation was published immediately.');
           loadLocales();
         }).fail(function (xhr) { notify('Translation not saved', errorMessage(xhr)); });
       });
@@ -414,7 +410,6 @@
       translationKey.type = 'hidden';
       translationKey.id = 'translationKey';
       actionBody.appendChild(translationKey);
-      actionFoot.insertAdjacentHTML('afterbegin', '<button type=\"button\" class=\"secondary-btn\" data-modal-publish disabled>Publish draft</button>');
       document.querySelector('#submitSettingsAction').type = 'submit';
       var select = actionBody.querySelector('#translationEntrySelect');
       actionBody.querySelector('#translationSource').addEventListener('input', function () {
@@ -538,14 +533,6 @@
   actionModal.addEventListener('click', function (event) { if (event.target === actionModal) closeModal(); });
   actionFoot.addEventListener('click', function (event) {
     if (event.target.closest('[data-modal-test]') && state.modalTest) state.modalTest();
-    var publishButton = event.target.closest('[data-modal-publish]');
-    if (publishButton && publishButton.dataset.entryId) {
-      apiRequest('POST', 'admin/translations/' + encodeURIComponent(publishButton.dataset.entryId) + '/publish', {}).done(function () {
-        closeModal();
-        notify('Translation published', 'The published version is now available from the translation catalogue API.');
-        loadLocales();
-      }).fail(function (xhr) { notify('Translation not published', errorMessage(xhr)); });
-    }
     if (event.target.closest('#submitSettingsAction') && document.querySelector('#submitSettingsAction').type === 'button') closeModal();
   });
   actionForm.addEventListener('submit', function (event) {
