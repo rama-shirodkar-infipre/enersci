@@ -4,8 +4,11 @@
   var page = document.querySelector('#page-reports');
   if (!page) return;
 
-  var $ = function (selector) { return page.querySelector(selector); };
-  var $$ = function (selector) { return Array.prototype.slice.call(page.querySelectorAll(selector)); };
+  var $ = function (selector) { return page.querySelector(selector) || document.querySelector(selector); };
+  var $$ = function (selector) {
+    var pageMatches = page.querySelectorAll(selector);
+    return Array.prototype.slice.call(pageMatches.length ? pageMatches : document.querySelectorAll(selector));
+  };
   var state = { rows: [], reports: [], history: null, selectedReport: null, activeTab: 'overview', page: 1, search: '', status: '', loading: false };
   var modal = document.querySelector('#reportHistoryModal');
   var content = document.querySelector('#reportHistoryContent');
@@ -69,7 +72,7 @@
     if (state.search) query.search = state.search;
     if (state.status) query.status = state.status;
     apiRequest('GET', 'admin/clinical-reports', query).done(function (response) {
-      var data = response && response.data ? response.data : {};
+      var data = response && response.data && !Array.isArray(response.data) ? response.data : (response || {});
       rows = rows.concat(Array.isArray(data.data) ? data.data : []);
       var current = Number(data.current_page || pageNumber);
       var last = Number(data.last_page || current);
@@ -105,7 +108,7 @@
     pageNumber = pageNumber || 1;
     rows = rows || [];
     apiRequest('GET', 'admin/clinical-reports', { per_page: 100, page: pageNumber }).done(function (response) {
-      var data = response && response.data ? response.data : {};
+      var data = response && response.data && !Array.isArray(response.data) ? response.data : (response || {});
       rows = rows.concat(Array.isArray(data.data) ? data.data : []);
       var current = Number(data.current_page || pageNumber);
       var last = Number(data.last_page || current);
@@ -121,7 +124,7 @@
         if (!begin || !finish) return null;
         return Math.max(0, Math.round((new Date(finish).getTime() - new Date(begin).getTime()) / 60000));
       }).filter(function (value) { return value !== null && isFinite(value); }).sort(function (a, b) { return a - b; });
-      var middle = '—';
+      var middle = '-';
       if (turnaroundValues.length) {
         var midpoint = Math.floor(turnaroundValues.length / 2);
         var median = turnaroundValues.length % 2 ? turnaroundValues[midpoint] : Math.round((turnaroundValues[midpoint - 1] + turnaroundValues[midpoint]) / 2);
