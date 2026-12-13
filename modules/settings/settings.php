@@ -117,7 +117,7 @@
     <div class="language-register" id="languageRegister"><p>Loading locales...</p></div>
     <div class="language-admin-note"><span data-icon="shield"></span>
       <div><strong>Controlled publishing workflow</strong>
-        <p>New or edited translations remain in draft until an authorised administrator reviews and publishes them. Every change creates an audit-history entry.</p>
+        <p>Administrators publish translations when saving. Every published change is versioned and recorded in the audit history.</p>
       </div>
     </div>
   </div>
