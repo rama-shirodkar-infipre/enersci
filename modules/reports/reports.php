@@ -30,6 +30,7 @@
         <option value="released">Delivered</option>
       </select>
     </div>
+    <div class="login-error" id="reportListError" role="alert"></div>
     <div class="table-scroll">
       <table>
         <thead>
@@ -39,6 +40,7 @@
             <th>ECG</th>
             <th>Cardiologist</th>
             <th>Finding</th>
+            <th>Attachments</th>
             <th>Turnaround</th>
             <th>Status</th>
             <th>Action</th>
@@ -47,6 +49,7 @@
         <tbody id="reportRows"></tbody>
       </table>
     </div>
+    <div class="table-toolbar"><small id="reportPaginationLabel" class="profile-note">Loading reports…</small><div class="row-actions"><button class="secondary-btn" type="button" id="reportPrevious" disabled>Previous</button><button class="secondary-btn" type="button" id="reportNext" disabled>Next</button></div></div>
   </article>
 </section>
 

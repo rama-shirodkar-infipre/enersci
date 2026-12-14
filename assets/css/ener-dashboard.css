@@ -5917,6 +5917,90 @@ tbody tr:hover {
     display: block
 }
 
+.report-attachments {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin: 10px 0 12px
+}
+
+.report-attachments a {
+    display: grid;
+    gap: 5px;
+    width: min(100%, 180px);
+    color: var(--navy);
+    text-decoration: none;
+    font-size: 8px
+}
+
+.report-attachments img {
+    display: block;
+    width: 100%;
+    height: 100px;
+    object-fit: cover;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: #f6f8fb
+}
+
+.report-attachments.compact {
+    flex-wrap: nowrap;
+    margin: 0
+}
+
+.report-attachments.compact a {
+    width: 58px;
+    flex: 0 0 58px
+}
+
+.report-attachments.compact img {
+    height: 38px
+}
+
+.report-attachments.compact span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap
+}
+
+.report-detail-modal {
+    z-index: 129
+}
+
+.report-detail-modal .clinical-report {
+    max-width: 100%
+}
+
+.report-detail-modal .clinical-report-body {
+    grid-template-columns: minmax(0, 1.25fr) minmax(260px, .75fr)
+}
+
+.report-detail-modal .clinical-report-cover {
+    grid-template-columns: 1fr auto
+}
+
+.report-detail-modal .report-stamp {
+    width: 82px;
+    height: 82px;
+    display: grid;
+    place-items: center;
+    text-align: center;
+    border: 1px solid rgba(255, 255, 255, .4);
+    border-radius: 50%;
+    font-size: 8px;
+    line-height: 1.5
+}
+
+.report-detail-modal .report-signature-note {
+    margin-top: 10px
+}
+
+@media (max-width: 900px) {
+    .report-detail-modal .clinical-report-body {
+        grid-template-columns: 1fr
+    }
+}
+
 .report-signature small {
     font-size: 7px;
     color: #8391a1
@@ -7969,6 +8053,147 @@ tbody tr:hover {
 .document-register button strong,
 .document-register button small {
     display: block
+}
+
+.field-network-modal {
+    z-index: 126
+}
+
+.field-network-modal .record-content {
+    min-height: 0
+}
+
+.field-network-modal .field-review {
+    grid-template-columns: minmax(0, 1fr) 310px;
+    align-items: start
+}
+
+.field-network-modal .field-review>.profile-card,
+.field-network-modal .settlement-checks {
+    min-width: 0
+}
+
+.field-network-modal .detail-grid {
+    margin: 14px 0
+}
+
+.field-master-warning {
+    margin: 12px 0;
+    padding: 10px 12px;
+    border: 1px solid #f1d39a;
+    border-radius: 9px;
+    background: #fff9eb;
+    color: #805a12;
+    font-size: 11px;
+    line-height: 1.5
+}
+
+.field-document-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: 10px;
+    border: 1px solid #e1e8f0;
+    background: #fff;
+    border-radius: 10px;
+    padding: 10px
+}
+
+.field-document-row>div {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0
+}
+
+.field-document-row>div>span {
+    width: 30px;
+    flex: 0 0 30px;
+    color: #2b67aa
+}
+
+.field-document-row p {
+    min-width: 0;
+    margin: 0
+}
+
+.field-document-row strong,
+.field-document-row small {
+    display: block
+}
+
+.field-document-row small {
+    overflow-wrap: anywhere;
+    color: #748397
+}
+
+.field-activity {
+    margin-top: 20px;
+    border-top: 1px solid var(--line);
+    padding-top: 14px
+}
+
+.field-activity article {
+    padding: 10px 0;
+    border-bottom: 1px solid var(--line)
+}
+
+.field-activity article strong,
+.field-activity article small {
+    display: block
+}
+
+.field-activity article small,
+.field-activity article p {
+    color: #748397;
+    font-size: 9px
+}
+
+.field-activity article p {
+    margin: 4px 0 0
+}
+
+.field-decision-controls {
+    display: grid;
+    gap: 10px;
+    margin-top: 18px
+}
+
+.field-decision-controls>div {
+    display: grid;
+    gap: 8px
+}
+
+.field-decision-controls .secondary-btn,
+.field-decision-controls .primary-small {
+    justify-content: center
+}
+
+.field-stage-control {
+    position: relative
+}
+
+.field-stage-control select {
+    position: absolute;
+    z-index: 3;
+    top: calc(100% + 7px);
+    right: 0;
+    min-width: 205px;
+    box-shadow: 0 12px 28px rgba(18, 39, 63, .16)
+}
+
+@media (max-width: 900px) {
+    .field-network-modal .field-review {
+        grid-template-columns: 1fr
+    }
+
+    .field-document-row {
+        grid-template-columns: minmax(0, 1fr) auto
+    }
+
+    .field-document-row>button {
+        grid-column: 1 / -1
+    }
 }
 
 .upload-grid {

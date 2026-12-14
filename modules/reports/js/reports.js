@@ -1,4 +1,4 @@
-(function () {
+(function ($) {
   'use strict';
 
   var page = document.querySelector('#page-reports');
@@ -131,7 +131,7 @@
         middle = median + 'm';
       }
       setMetrics([String(awaiting), String(overdue), String(delivered), middle]);
-    }).fail(function () { setMetrics(['0', '0', '0', '—']); });
+    }).fail(function () { setMetrics(['0', '0', '0', 'ï¿½']); });
   }
   function renderRows() {
     var rows = state.rows.filter(function (row) {
