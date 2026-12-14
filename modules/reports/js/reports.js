@@ -2,33 +2,22 @@
   'use strict';
 
   var page = document.querySelector('#page-reports');
-  if (!page || !$) return;
+  if (!page) return;
 
-  var $page = $(page);
-  var $rows = $('#reportRows');
-  var $listError = $('#reportListError');
-  var $historyModal = $('#reportHistoryModal');
-  var $detailModal = $('#reportDetailModal');
-  var $backdrop = $('#backdrop');
-  var state = {
-    rows: [],
-    page: 1,
-    lastPage: 1,
-    total: 0,
-    status: '',
-    search: '',
-    activeReport: null,
-    activeHistoryTab: 'overview',
-    reportEvents: [],
-    consultationEvents: [],
-    pendingHistory: 0,
-    historyError: false
+  var $ = function (selector) { return page.querySelector(selector) || document.querySelector(selector); };
+  var $$ = function (selector) {
+    var pageMatches = page.querySelectorAll(selector);
+    return Array.prototype.slice.call(pageMatches.length ? pageMatches : document.querySelectorAll(selector));
   };
+  var state = { rows: [], reports: [], history: null, selectedReport: null, activeTab: 'overview', page: 1, search: '', status: '', loading: false };
+  var modal = document.querySelector('#reportHistoryModal');
+  var content = document.querySelector('#reportHistoryContent');
+  var backdrop = document.querySelector('#backdrop');
+  var safe = function (value) { return String(value === null || value === undefined ? '' : value).replace(/[&<>"']/g, function (ch) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]; }); };
 
-  function esc(value) {
-    return String(value === null || value === undefined ? '' : value).replace(/[&<>"']/g, function (ch) {
-      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch];
-    });
+  function notify(title, message) {
+    if (window.showToast) window.showToast(title, message);
+    else window.alert(title + ': ' + message);
   }
 
   function apiRequest(method, path, data) {
@@ -36,333 +25,367 @@
       url: window.apiCallUrl + path,
       method: method,
       dataType: 'json',
-      headers: {
-        Authorization: 'Bearer ' + (window.apiToken || ''),
-        Accept: 'application/json'
-      }
+      headers: { Authorization: 'Bearer ' + (window.apiToken || ''), Accept: 'application/json' }
     };
     if (data !== undefined && data !== null) {
       if (method === 'GET') options.data = data;
-      else {
-        options.contentType = 'application/json';
-        options.data = JSON.stringify(data);
-      }
+      else { options.contentType = 'application/json'; options.data = JSON.stringify(data); }
     }
-    return $.ajax(options);
+    return window.jQuery.ajax(options);
   }
 
-  function formatDate(value) {
-    if (!value) return '';
+  function errorMessage(xhr) {
+    var response = xhr && xhr.responseJSON;
+    if (response && response.errors) {
+      var key = Object.keys(response.errors)[0];
+      if (key && response.errors[key][0]) return response.errors[key][0];
+    }
+    return response && response.message ? response.message : 'The request could not be completed.';
+  }
+
+  function dateLabel(value) {
+    if (!value) return '—';
     var date = new Date(value);
-    return Number.isNaN(date.getTime()) ? String(value) : date.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+    return isNaN(date.getTime()) ? String(value) : date.toLocaleString();
   }
 
-  function statusPill(value) {
-    if (!value) return '';
-    var status = String(value || 'unknown').toLowerCase();
-    var label = status.replace(/_/g, ' ').replace(/\b\w/g, function (letter) { return letter.toUpperCase(); });
-    var css = status === 'released' || status === 'active' ? 'green-pill' : status === 'signed' ? 'blue-pill' : status === 'draft' ? 'amber-pill' : 'red-pill';
-    return '<span class="pill ' + css + '">' + esc(label) + '</span>';
+  function elapsed(start, end) {
+    if (!start || !end) return '—';
+    var minutes = Math.max(0, Math.round((new Date(end).getTime() - new Date(start).getTime()) / 60000));
+    return minutes < 60 ? minutes + 'm' : Math.floor(minutes / 60) + 'h ' + (minutes % 60) + 'm';
   }
 
-  function reportCode(report) {
-    return report.id ? 'RPT-' + String(report.id).padStart(6, '0') : '';
+  function stateLabel(value) {
+    return ({ draft: 'Draft', signed: 'Review required', released: 'Delivered' })[value] || String(value || 'Unknown').replace(/_/g, ' ').replace(/\b\w/g, function (letter) { return letter.toUpperCase(); });
   }
 
-  function ecgReference(report) {
-    return report.ecg_recording_id || report.ecg_id || report.ecg_recording_uuid || (report.ecg_recording && (report.ecg_recording.id || report.ecg_recording.recording_uuid)) || (report.ecg && report.ecg.id) || '';
+  function pill(value) {
+    var text = stateLabel(value);
+    var cls = value === 'released' ? 'green-pill' : (value === 'signed' ? 'blue-pill' : 'amber-pill');
+    return '<span class="pill ' + cls + '">' + safe(text) + '</span>';
   }
 
-  function turnaround(report) {
-    if (report.turnaround !== undefined && report.turnaround !== null) return report.turnaround;
-    if (report.turnaround_minutes !== undefined && report.turnaround_minutes !== null) return report.turnaround_minutes + ' min';
-    if (report.turnaround_seconds !== undefined && report.turnaround_seconds !== null) return Math.round(Number(report.turnaround_seconds) / 60) + ' min';
-    return '';
-  }
-
-  function reportExcerpt(report) {
-    var content = String(report.content || '').replace(/\s+/g, ' ').trim();
-    var finding = String(report.finding || report.interpretation || '').replace(/\s+/g, ' ').trim();
-    var summary = finding || content;
-    return summary ? (summary.length > 105 ? summary.slice(0, 102) + '…' : summary) : '';
-  }
-
-  function reportAttachments(report) {
-    var source = report.attachments || report.images || report.files || report.evidence || [];
-    var attachments = Array.isArray(source) ? source.slice() : (source ? [source] : []);
-    var recording = report.ecg_recording || report.ecg || {};
-    [report.ecg_image_url, report.ecg_image, recording.image_url, recording.image, recording.preview_url].forEach(function (url) {
-      if (url) attachments.push({ url: url, name: 'ECG recording' });
+  function loadPages(pageNumber, rows) {
+    pageNumber = pageNumber || 1;
+    rows = rows || [];
+    var query = { per_page: 100, page: pageNumber };
+    if (state.search) query.search = state.search;
+    if (state.status) query.status = state.status;
+    apiRequest('GET', 'admin/clinical-reports', query).done(function (response) {
+      var data = response && response.data && !Array.isArray(response.data) ? response.data : (response || {});
+      rows = rows.concat(Array.isArray(data.data) ? data.data : []);
+      var current = Number(data.current_page || pageNumber);
+      var last = Number(data.last_page || current);
+      if (current < last) { loadPages(current + 1, rows); return; }
+      state.rows = rows;
+      renderRows();
+      loadMetrics(1, []);
+    }).fail(function (xhr) {
+      $('#reportRows').innerHTML = '<tr><td colspan="8">' + safe(errorMessage(xhr)) + '</td></tr>';
+      setMetrics(['0', '0', '0', '—']);
     });
-    return attachments.filter(function (item) { return item && (typeof item === 'string' || item.url || item.path || item.file_path || item.image_url || item.file_url || item.public_url); });
   }
 
-  function renderAttachments(report, compact) {
-    var attachments = reportAttachments(report);
-    if (!attachments.length) return '';
-    return '<div class="report-attachments' + (compact ? ' compact' : '') + '">' + attachments.map(function (item) {
-      var url = typeof item === 'string' ? item : (item.url || item.image_url || item.file_url || item.public_url || item.path || item.file_path || '');
-      url = safeResourceUrl(url);
-      if (!url) return '';
-      var name = typeof item === 'string' ? 'Attached image' : (item.name || item.filename || item.title || 'Attached image');
-      return '<a href="' + esc(url) + '" target="_blank" rel="noopener"><img src="' + esc(url) + '" alt="' + esc(name) + '" loading="lazy"><span>' + esc(name) + '</span></a>';
+  function loadReports() {
+    $('#reportRows').innerHTML = '<tr><td colspan="8">Loading clinical reports...</td></tr>';
+    setMetrics(['Loading...', 'Loading...', 'Loading...', 'Loading...']);
+    if (!window.apiCallUrl || !window.apiToken) {
+      $('#reportRows').innerHTML = '<tr><td colspan="8">Sign in with an administrator account to load clinical reports.</td></tr>';
+      setMetrics(['0', '0', '0', '—']);
+      return;
+    }
+    loadPages(1, []);
+  }
+
+  function setMetrics(values) {
+    ['awaiting', 'overdue', 'delivered', 'turnaround'].forEach(function (key, index) {
+      var node = $('[data-report-metric="' + key + '"]');
+      if (node) node.textContent = values[index];
+    });
+  }
+
+  function loadMetrics(pageNumber, rows) {
+    pageNumber = pageNumber || 1;
+    rows = rows || [];
+    apiRequest('GET', 'admin/clinical-reports', { per_page: 100, page: pageNumber }).done(function (response) {
+      var data = response && response.data && !Array.isArray(response.data) ? response.data : (response || {});
+      rows = rows.concat(Array.isArray(data.data) ? data.data : []);
+      var current = Number(data.current_page || pageNumber);
+      var last = Number(data.last_page || current);
+      if (current < last) { loadMetrics(current + 1, rows); return; }
+      var today = new Date();
+      var dateKey = function (value) { var date = value ? new Date(value) : null; return date && !isNaN(date.getTime()) ? [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-') : ''; };
+      var awaiting = rows.filter(function (row) { return row.state === 'draft' || row.state === 'signed'; }).length;
+      var overdue = rows.filter(function (row) { return row.report_overdue; }).length;
+      var delivered = rows.filter(function (row) { return row.state === 'released' && dateKey(row.released_at) === dateKey(today); }).length;
+      var turnaroundValues = rows.map(function (row) {
+        var finish = row.released_at || row.signed_at || row.version_created_at;
+        var begin = row.consultation_ended_at || row.created_at;
+        if (!begin || !finish) return null;
+        return Math.max(0, Math.round((new Date(finish).getTime() - new Date(begin).getTime()) / 60000));
+      }).filter(function (value) { return value !== null && isFinite(value); }).sort(function (a, b) { return a - b; });
+      var middle = '-';
+      if (turnaroundValues.length) {
+        var midpoint = Math.floor(turnaroundValues.length / 2);
+        var median = turnaroundValues.length % 2 ? turnaroundValues[midpoint] : Math.round((turnaroundValues[midpoint - 1] + turnaroundValues[midpoint]) / 2);
+        middle = median + 'm';
+      }
+      setMetrics([String(awaiting), String(overdue), String(delivered), middle]);
+    }).fail(function () { setMetrics(['0', '0', '0', '�']); });
+  }
+  function renderRows() {
+    var rows = state.rows.filter(function (row) {
+      var search = state.search.toLowerCase();
+      var searchable = [row.id, row.patient_name, row.clinician_name, row.clinical_finding, row.interpretation, row.ecg_recording && row.ecg_recording.id].join(' ').toLowerCase();
+      return (!search || searchable.indexOf(search) !== -1) && (!state.status || row.state === state.status);
+    });
+    if (!rows.length) {
+      $('#reportRows').innerHTML = '<tr><td colspan="8">No clinical reports match these filters.</td></tr>';
+      return;
+    }
+    $('#reportRows').innerHTML = rows.map(function (row) {
+      var id = Number(row.id);
+      var ecg = row.ecg_recording ? 'ECG-' + row.ecg_recording.id : '—';
+      var finding = row.clinical_finding || row.interpretation || 'Not provided';
+      var start = row.consultation_ended_at || row.created_at;
+      var end = row.version_created_at || row.signed_at || row.released_at;
+      return '<tr><td><strong>RPT-' + String(id).padStart(6, '0') + '</strong><small class="table-sub">Consultation ' + safe(row.consultation_id) + ' • v' + safe(row.version || '—') + '</small></td>' +
+        '<td>' + safe(row.patient_name || 'Patient') + '</td><td>' + safe(ecg) + '</td><td>' + safe(row.clinician_name || 'Unassigned') + '</td>' +
+        '<td>' + safe(finding) + '</td><td>' + safe(elapsed(start, end)) + '</td><td>' + (row.report_overdue ? '<span class="pill coral-pill">Overdue</span> ' : '') + pill(row.state) + '</td>' +
+        '<td><div class="row-actions"><button type="button" class="row-action" data-report-open="' + id + '">Preview</button><button type="button" class="history-btn" data-report-history="' + id + '">History</button></div></td></tr>';
+    }).join('');
+  }
+
+  function openModal(reportId, tab) {
+    state.selectedReport = Number(reportId);
+    state.activeTab = tab || 'overview';
+    state.history = null;
+    $('#reportHistoryType').textContent = 'CLINICAL REPORT • RPT-' + String(reportId).padStart(6, '0');
+    $('#reportHistoryTitle').textContent = 'Loading clinical report...';
+    $('#reportHistorySubtitle').textContent = 'Loading report details and history';
+    $('#reportHistorySummary').innerHTML = '<div><small>REPORT</small><strong>Loading...</strong></div>';
+    content.innerHTML = '<p>Loading clinical report...</p>';
+    $$('#reportHistoryTabs button').forEach(function (button) { button.classList.toggle('active', button.dataset.reportTab === state.activeTab); });
+    modal.classList.add('open');
+    modal.setAttribute('aria-hidden', 'false');
+    if (backdrop) backdrop.classList.add('show');
+    state.loading = true;
+    apiRequest('GET', 'admin/clinical-reports/' + encodeURIComponent(reportId)).done(function (response) {
+      state.selectedReport = response && response.data ? response.data.id : Number(reportId);
+      state.report = response && response.data ? response.data : null;
+      $('#reportHistoryTitle').textContent = 'RPT-' + String(reportId).padStart(6, '0');
+      $('#reportHistorySubtitle').textContent = (state.report.patient_name || 'Patient') + ' • Consultation ' + state.report.consultation_id + ' • ' + stateLabel(state.report.state);
+      var integrity = state.report.integrity || {};
+      var badge = $('#reportIntegrityBadge');
+      badge.innerHTML = '<i></i> ' + safe(integrity.verified ? 'Integrity verified' : (integrity.status || 'Integrity unavailable'));
+      $('#reportHistorySummary').innerHTML = '<div><small>STATUS</small><strong>' + safe(stateLabel(state.report.state)) + '</strong></div>' +
+        '<div><small>VERSION</small><strong>' + safe(state.report.version || '—') + '</strong></div>' +
+        '<div><small>AUTHOR</small><strong>' + safe(state.report.author_name || state.report.clinician_name || '—') + '</strong></div>' +
+        '<div><small>LAST ACTIVITY</small><strong>' + safe(dateLabel(state.report.updated_at)) + '</strong></div>' +
+        '<div><small>INTEGRITY</small><strong>' + safe(integrity.status || 'not available') + '</strong></div>';
+      state.loading = false;
+      loadHistory(reportId, true);
+    }).fail(function (xhr) {
+      state.loading = false;
+      content.innerHTML = '<p class="profile-note">' + safe(errorMessage(xhr)) + '</p>';
+      $('#reportHistoryTitle').textContent = 'Report unavailable';
+    });
+  }
+
+  function loadHistory(reportId, render) {
+    apiRequest('GET', 'admin/clinical-reports/' + encodeURIComponent(reportId) + '/history').done(function (response) {
+      state.history = response && response.data ? response.data : {};
+      if (render) renderTab();
+    }).fail(function (xhr) {
+      if (render) content.innerHTML = '<p class="profile-note">' + safe(errorMessage(xhr)) + '</p>';
+    });
+  }
+
+  function renderOverview() {
+    var report = state.report || {};
+    var ecg = report.ecg_recording || {};
+    var delivery = report.delivery || {};
+    var fields = [
+      ['Clinical finding', report.clinical_finding], ['Interpretation', report.interpretation],
+      ['Recommendation', report.recommendation], ['Follow-up', report.follow_up],
+      ['Author', report.author_name || report.clinician_name], ['Author role', report.author_role],
+      ['Created', dateLabel(report.version_created_at || report.created_at)], ['Signed', dateLabel(report.signed_at)], ['Released', dateLabel(report.released_at)],
+      ['Delivery state', delivery.delivery_state], ['Delivery channel', delivery.channel], ['Recipient', delivery.recipient_name || delivery.recipient_email],
+      ['Delivered at', dateLabel(delivery.delivered_at || delivery.created_at)], ['Report target', report.report_due_at ? dateLabel(report.report_due_at) : report.report_target_minutes + ' minutes'],
+      ['Overdue', report.report_overdue ? 'Yes' : 'No'], ['Integrity SHA-256', report.integrity && report.integrity.computed_hash]
+    ];
+    var ecgFields = ecg.id ? [
+      ['Recording ID', 'ECG-' + ecg.id], ['Recorded at', dateLabel(ecg.recorded_at)], ['Speed', ecg.speed_mm_s ? ecg.speed_mm_s + ' mm/s' : '—'],
+      ['Gain', ecg.gain], ['Heart rate', ecg.heart_rate_bpm ? ecg.heart_rate_bpm + ' BPM' : '—'],
+      ['Signal quality', (ecg.signal_quality || '—') + (ecg.quality_percent !== null && ecg.quality_percent !== undefined ? ' • ' + ecg.quality_percent + '%' : '')]
+    ] : [['ECG recording', 'No ECG is linked to this consultation']];
+    var fieldHtml = fields.map(function (field) { return '<div><small>' + safe(field[0].toUpperCase()) + '</small><strong>' + safe(field[1] || '—') + '</strong></div>'; }).join('');
+    var ecgHtml = ecgFields.map(function (field) { return '<div><small>' + safe(field[0].toUpperCase()) + '</small><strong>' + safe(field[1] || '—') + '</strong></div>'; }).join('');
+    var waveform = ecg.waveform_url ? '<button type="button" class="secondary-btn" data-report-waveform="' + safe(ecg.id) + '">Download secure waveform</button>' : '';
+    var pdf = '<button type="button" class="primary-small" data-report-pdf="' + safe(report.id) + '">Download PDF</button>';
+    return '<div class="history-overview"><section><div class="history-section-head"><div><h3>Clinical report</h3><p>Versioned findings, interpretation and follow-up record</p></div><div class="row-actions">' + pdf + '</div></div><div class="detail-grid">' + fieldHtml + '</div><div class="report-preview"><div class="paper-head"><span>ENERSCI</span><small>CONNECTED CARDIAC CARE</small></div><h4>ECG Clinical Interpretation</h4><div class="detail-grid">' + [report.clinical_finding, report.interpretation, report.recommendation, report.follow_up].map(function (value, index) { return '<div><small>' + ['CLINICAL FINDING', 'INTERPRETATION', 'RECOMMENDATION', 'FOLLOW-UP'][index] + '</small><strong>' + safe(value || 'Not provided') + '</strong></div>'; }).join('') + '</div><footer>Report ' + safe(report.id) + ' • Version ' + safe(report.version || '—') + '</footer></div></section><aside><h3>Related ECG recording</h3><p>Recording metadata and authorized waveform access.</p><div class="detail-grid">' + ecgHtml + '</div>' + waveform + '<h3>Integrity</h3><p>' + safe((report.integrity || {}).status || 'not available') + '</p></aside></div>';
+  }
+
+  function renderTimeline() {
+    var events = state.history && Array.isArray(state.history.events) ? state.history.events : [];
+    var versions = state.history && Array.isArray(state.history.versions) ? state.history.versions : [];
+    var lifecycle = versions.reduce(function (all, version) {
+      if (version.created_at) all.push({ timestamp: version.created_at, action: 'Report version saved', actor_name: version.author_name, actor_role: version.author_role, reason: version.correction_reason, operation: 'draft_saved', outcome: 'success', purpose: 'Clinical report workflow' });
+      if (version.signed_at) all.push({ timestamp: version.signed_at, action: 'Report signed', actor_name: version.author_name, actor_role: version.author_role, operation: 'signed', outcome: 'success', purpose: 'Clinical report workflow' });
+      if (version.released_at) all.push({ timestamp: version.released_at, action: 'Report released', actor_name: version.author_name, actor_role: version.author_role, operation: 'released', outcome: 'success', purpose: 'Patient disclosure' });
+      return all;
+    }, []);
+    events = events.concat(lifecycle).sort(function (a, b) { return String(a.timestamp || '').localeCompare(String(b.timestamp || '')); });
+    if (!events.length) return '<p>No report activity has been recorded.</p>';
+    return '<div class="audit-timeline">' + events.map(function (event, index) {
+      return '<article><div class="timeline-marker"><i></i><span>' + (events.length - index) + '</span></div><div class="timeline-card"><header><div><strong>' + safe(event.action || event.event_type || 'Report activity') + '</strong><small>' + safe(event.operation || '') + '</small></div>' + '<span class="pill ' + (event.outcome === 'failed' ? 'coral-pill' : 'green-pill') + '">' + safe(event.outcome || 'success') + '</span>' + '</header><p>' + safe(event.reason || event.purpose || 'Clinical report activity') + '</p><div class="event-meta"><span><b>When</b>' + safe(dateLabel(event.timestamp)) + '</span><span><b>Who</b>' + safe(event.actor_name || 'System') + ' • ' + safe(event.actor_role || '—') + '</span><span><b>Where</b>' + safe(event.source || '—') + ' • ' + safe(event.ip_address || '—') + '</span><span><b>Why</b>' + safe(event.purpose || '—') + '</span><span><b>Trace</b>' + safe(event.trace_id || '—') + '</span></div></div></article>';
     }).join('') + '</div>';
   }
 
-  function safeResourceUrl(value) {
-    var url = String(value || '').trim();
-    if (!url) return '';
-    return /^https?:\/\//i.test(url) || !/^[a-z][a-z0-9+.-]*:/i.test(url) ? url : '';
-  }
-
-  function reportActionLabel(report) {
-    return String(report.state || '').toLowerCase().replace(/[ _-]+/g, ' ').trim() === 'review required' ? 'Review' : 'Open';
-  }
-
-  function reportDetailMarkup(report) {
-    var ECG = report.ecg_recording || report.ecg || {};
-    var values = [detailCell('ECG ID', ecgReference(report)), detailCell('Speed', report.speed || ECG.speed), detailCell('Gain', report.gain || ECG.gain), detailCell('Heart rate', report.heart_rate || ECG.heart_rate), detailCell('Signal quality', report.signal_quality || ECG.signal_quality), detailCell('Turnaround', turnaround(report))].join('');
-    var controls = [['Authorship', report.authorship_status], ['ECG relationship', report.ecg_relationship_status], ['Audit trail', report.audit_status], ['Amendment protection', report.amendment_status]].filter(function (item) { return item[1]; });
-    return '<article class="clinical-report"><header class="clinical-report-cover"><div><span class="eyebrow light">DIGITALLY ATTRIBUTABLE CLINICAL REPORT</span><h3>' + esc(reportCode(report)) + '</h3><p>' + esc(report.patient_name || '') + ' &bull; ' + esc(ecgReference(report)) + ' &bull; ' + esc(report.clinician_name || '') + '</p></div><div class="report-stamp">ENERSCI<br>CLINICAL<br>REPORT</div></header><div class="clinical-report-body"><div class="profile-stack"><section class="report-section"><h4>ECG recording</h4>' + renderAttachments(report, false) + '<div class="detail-grid">' + values + '</div></section><section class="report-section report-finding"><h4>Clinical interpretation</h4><p>' + esc(report.content || report.finding || report.interpretation || '') + '</p></section><section class="report-section"><h4>Recommendation and follow-up</h4><p>' + esc(report.recommendation || report.follow_up || report.followup || '') + '</p></section></div><aside class="profile-stack"><section class="report-section"><h4>Patient and report details</h4><div class="detail-grid">' + detailCell('Patient', report.patient_name) + detailCell('Report ID', reportCode(report)) + detailCell('Status', report.state) + detailCell('Generated', formatDate(report.created_at)) + detailCell('Delivery', report.delivery_status || report.delivery_state) + detailCell('Version', report.current_version) + '</div></section><section class="report-section"><h4>Responsible cardiologist</h4><div class="report-signature"><div><strong>' + esc(report.clinician_name || '') + '</strong><small>' + esc(report.clinician_specialty || report.specialty || '') + '<br>' + esc(report.signature_status || (report.signed_at ? 'Digitally signed' : '')) + '</small></div></div><p>' + esc(report.signature_label || '') + '</p></section>' + (controls.length ? '<section class="report-section"><h4>Report controls</h4><div class="document-status-list">' + controls.map(function (item) { return '<div><i></i> ' + esc(item[0]) + ': ' + esc(item[1]) + '</div>'; }).join('') + '</div></section>' : '') + '</aside></div></article>';
-  }
-
-  function openReport(report) {
-    if (!report) return;
-    $('#reportDetailTitle').text(reportCode(report));
-    $('#reportDetailSubtitle').text((report.patient_name || '') + (report.state ? ' • ' + String(report.state).replace(/_/g, ' ') : ''));
-    $('#reportDetailContent').html(reportDetailMarkup(report));
-    var downloadUrl = safeResourceUrl(report.pdf_url || report.pdf_download_url || report.download_url || report.document_url || '');
-    $('#reportDetailDownload').prop('hidden', !downloadUrl).attr('href', downloadUrl || '#');
-    $detailModal.addClass('open').attr('aria-hidden', 'false');
-    $('body').addClass('no-scroll');
-  }
-
-  function closeReport() {
-    $detailModal.removeClass('open').attr('aria-hidden', 'true');
-    if (!$historyModal.hasClass('open')) $('body').removeClass('no-scroll');
-  }
-
-  function detailCell(label, value) {
-    return '<div><small>' + esc(label.toUpperCase()) + '</small><strong>' + esc(value || '') + '</strong></div>';
-  }
-
-  function visibleRows() {
-    var query = state.search.toLowerCase();
-    return state.rows.filter(function (report) {
-      return !query || [report.id, report.patient_name, report.clinician_name, report.consultation_id, report.content, report.state].join(' ').toLowerCase().includes(query);
-    });
-  }
-
-  function renderRows() {
-    var rows = visibleRows();
-    if (!rows.length) {
-      $rows.html('<tr><td colspan="9"></td></tr>');
-    } else {
-      $rows.html(rows.map(function (report) {
-        return '<tr>' +
-          '<td><strong>' + esc(reportCode(report)) + '</strong><small class="table-sub">' + (report.current_version ? 'Version ' + esc(report.current_version) : '') + '</small></td>' +
-          '<td>' + esc(report.patient_name || '') + '<small class="table-sub">' + esc(report.patient_id || '') + '</small></td>' +
-          '<td>' + esc(ecgReference(report)) + '</td>' +
-          '<td>' + esc(report.clinician_name || '') + '<small class="table-sub">' + esc(report.author_id || '') + '</small></td>' +
-          '<td><span class="report-excerpt" title="' + esc(report.content || '') + '">' + esc(reportExcerpt(report)) + '</span></td>' +
-          '<td>' + renderAttachments(report, true) + '</td>' +
-          '<td>' + esc(turnaround(report)) + '</td>' +
-          '<td>' + statusPill(report.state) + '</td>' +
-          '<td><div class="row-actions"><button type="button" class="row-action" data-report-open="' + esc(report.id) + '">' + reportActionLabel(report) + '</button><button type="button" class="history-btn" data-report-history="' + esc(report.id) + '">History</button></div></td>' +
-          '</tr>';
-      }).join(''));
-    }
-
-    $('#reportPaginationLabel').text(state.total ? 'Showing ' + ((state.page - 1) * 20 + 1) + '–' + Math.min(state.page * 20, state.total) + ' of ' + state.total + ' reports' : '');
-    $('#reportPrevious').prop('disabled', state.page <= 1);
-    $('#reportNext').prop('disabled', state.page >= state.lastPage);
-  }
-
-  function loadReports(pageNumber) {
-    state.page = pageNumber || 1;
-    $listError.removeClass('show').text('');
-    $rows.html('<tr><td colspan="9" class="profile-note">Loading clinical reports…</td></tr>');
-    var params = { page: state.page };
-    if (state.status) params.status = state.status;
-    apiRequest('GET', 'admin/clinical-reports', params)
-      .done(function (response) {
-        state.rows = Array.isArray(response && response.data) ? response.data : [];
-        state.page = Number(response && response.current_page) || 1;
-        state.lastPage = Number(response && response.last_page) || 1;
-        state.total = Number(response && response.total) || state.rows.length;
-        renderRows();
-      })
-      .fail(function (xhr) {
-        state.rows = [];
-        state.total = 0;
-        state.lastPage = 1;
-        renderRows();
-        var message = xhr && xhr.status === 401 ? 'Your session has expired. Sign in again to load reports.' : (xhr && xhr.responseJSON && xhr.responseJSON.message) || 'Could not load clinical reports from the API.';
-        $listError.text(message).addClass('show');
+  function renderChanges() {
+    var versions = state.history && Array.isArray(state.history.versions) ? state.history.versions : [];
+    var changes = [];
+    versions.forEach(function (version) {
+      (version.field_changes || []).forEach(function (change) {
+        changes.push({ version: version.version, created_at: version.created_at, author_name: version.author_name, author_role: version.author_role, reason: version.correction_reason, field: change.field, before: change.before, after: change.after });
       });
-  }
-
-  function eventDetails(event) {
-    var details = event.details;
-    if (typeof details === 'string') {
-      try { details = JSON.parse(details); } catch (error) { details = { detail: details }; }
-    }
-    return details && typeof details === 'object' ? details : {};
-  }
-
-  function allHistoryEvents() {
-    var report = state.activeReport || {};
-    var embedded = report.audit_events || report.history_events || report.events || [];
-    if (!Array.isArray(embedded)) embedded = [];
-    return state.reportEvents.concat(state.consultationEvents, embedded).sort(function (a, b) {
-      return new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime();
     });
+    return '<div class="history-section-head"><div><h3>Field-level changes</h3><p>Before-and-after clinical report values by version</p></div></div><div class="table-scroll"><table><thead><tr><th>Changed at</th><th>Version</th><th>Field</th><th>Previous value</th><th>New value</th><th>Changed by</th><th>Reason</th></tr></thead><tbody>' + (changes.length ? changes.map(function (change) { return '<tr><td>' + safe(dateLabel(change.created_at)) + '</td><td>v' + safe(change.version) + '</td><td>' + safe(change.field) + '</td><td>' + safe(change.before || '—') + '</td><td>' + safe(change.after || '—') + '</td><td>' + safe(change.author_name || '—') + '<small class="table-sub">' + safe(change.author_role || '—') + '</small></td><td>' + safe(change.reason || '—') + '</td></tr>'; }).join('') : '<tr><td colspan="7">No field-level changes are recorded across report versions.</td></tr>') + '</tbody></table></div>';
   }
 
-  function renderHistorySummary() {
-    var report = state.activeReport;
-    var events = allHistoryEvents();
-    $('#reportHistorySummary').html(
-      '<div><small>REPORT STATUS</small>' + statusPill(report.state) + '</div>' +
-      '<div><small>API AUDIT EVENTS</small><strong>' + events.length + '</strong></div>' +
-      '<div><small>LAST UPDATED</small><strong>' + esc(formatDate(report.updated_at)) + '</strong></div>' +
-      '<div><small>INTEGRITY</small><strong>' + esc(report.integrity_status || report.chain_status || '') + '</strong></div>' +
-      '<div><small>CLASSIFICATION</small><strong>' + esc(report.classification || '') + '</strong></div>'
-    );
+  function renderAccess() {
+    var events = state.history && Array.isArray(state.history.events) ? state.history.events : [];
+    var access = events.filter(function (event) { return /view|history_viewed|pdf_downloaded|released|disclos|download/i.test(String(event.action || '')); });
+    return '<div class="history-section-head"><div><h3>Access and disclosure accounting</h3><p>Report views, downloads and patient release activity from the audit API</p></div><button type="button" class="filter-btn" data-report-access-export>Export access report</button></div><div class="table-scroll"><table><thead><tr><th>Accessed at</th><th>Actor</th><th>Role</th><th>Action</th><th>Purpose</th><th>Channel / source</th><th>Outcome</th><th>Trace ID</th></tr></thead><tbody>' + (access.length ? access.map(function (event) { return '<tr><td>' + safe(dateLabel(event.timestamp)) + '</td><td>' + safe(event.actor_name || 'System') + '</td><td>' + safe(event.actor_role || '—') + '</td><td>' + safe(event.action || '—') + '</td><td>' + safe(event.purpose || '—') + '</td><td>' + safe(event.source || '—') + '<small class="table-sub">' + safe(event.ip_address || '') + '</small></td><td>' + safe(event.outcome || '—') + '</td><td><code>' + safe(event.trace_id || '—') + '</code></td></tr>'; }).join('') : '<tr><td colspan="8">No report access or disclosure events were returned.</td></tr>') + '</tbody></table></div>';
   }
 
-  function renderHistoryTab() {
-    var report = state.activeReport;
-    if (!report) return;
-    var events = allHistoryEvents();
-    var html = '';
-
-    if (state.activeHistoryTab === 'overview') {
-      var reportAudit = state.reportEvents[0] || null;
-      html = '<div class="history-overview"><section><div class="history-section-head"><div><h3>Current record</h3><p>Authoritative report values returned by the API</p></div></div><div class="detail-grid">' +
-        detailCell('Report ID', reportCode(report)) + detailCell('Patient', report.patient_name) + detailCell('ECG', ecgReference(report)) + detailCell('Cardiologist', report.clinician_name) + detailCell('Finding', report.finding || report.interpretation || reportExcerpt(report)) + detailCell('Turnaround', turnaround(report)) + detailCell('Report state', report.state) + detailCell('Current version', report.current_version) + detailCell('Version author ID', report.author_id) + detailCell('Signature status', report.signature_status || (report.signed_at ? 'Digitally signed' : '')) + detailCell('Confidentiality', report.classification || report.confidentiality) + '</div></section><aside><h3>Provenance statement</h3><p>' + esc(report.provenance_statement || '') + '</p><div class="provenance-card"><span data-icon="shield"></span><div><strong>Integrity evidence</strong><small>Trace ' + esc((reportAudit && reportAudit.trace_id) || report.trace_id || '') + '<br>Event ' + esc((reportAudit && reportAudit.id) || report.event_id || '') + '<br>Outcome ' + esc((reportAudit && reportAudit.outcome) || report.outcome || '') + '</small></div></div><div class="report-preview"><div class="paper-head"><span>ENERSCI</span><small>CONNECTED CARDIAC CARE</small></div><h4>' + esc(report.document_title || '') + '</h4><div class="report-lines"><span></span><span></span><span></span></div><p><strong>' + esc(String(report.content || report.finding || report.interpretation || '')) + '</strong></p><footer>' + esc(report.signature_label || (report.signed_at ? 'Digitally signed • ' + formatDate(report.signed_at) : '')) + '</footer></div>' + (state.historyError ? '<p class="profile-note">Some audit event requests failed. The displayed events may be incomplete.</p>' : '') + '</aside></div>';
-    } else if (state.activeHistoryTab === 'timeline') {
-      html = events.length ? '<div class="audit-timeline">' + events.map(function (event, index) {
-        var details = eventDetails(event);
-        var actor = event.actor_name || (event.actor_id ? 'User #' + event.actor_id : '');
-        var resource = event.resource_type === 'consultation' ? 'Linked consultation event' : 'Report event';
-        return '<article><div class="timeline-marker"><i></i><span>' + (events.length - index) + '</span></div><div class="timeline-card"><header><div><strong>' + esc(event.action || '') + '</strong><small>' + esc(resource) + ' • ' + esc(event.resource_type || '') + (event.resource_id ? ' #' + esc(event.resource_id) : '') + '</small></div></header><p>' + esc(details.reason || details.detail || details.message || '') + '</p><div class="event-meta"><span><b>When</b>' + esc(formatDate(event.created_at)) + '</span><span><b>Who</b>' + esc(actor) + '</span><span><b>Purpose</b>' + esc(event.purpose || '') + '</span><span><b>IP</b>' + esc(event.ip_address || '') + '</span><span><b>Trace</b>' + esc(event.trace_id || '') + '</span></div></div></article>';
-      }).join('') + '</div>' : '';
-    } else if (state.activeHistoryTab === 'changes') {
-      var changes = events.flatMap(function (event) {
-        var details = eventDetails(event);
-        return Array.isArray(details.changes) ? details.changes.map(function (change) { return { event: event, change: change }; }) : [];
-      });
-      var versionChanges = report.field_changes || report.changes || [];
-      if (!Array.isArray(versionChanges)) versionChanges = [];
-      changes = changes.concat(versionChanges.map(function (change) { return { event: change, change: change }; }));
-      html = changes.length ? '<div class="table-scroll"><table><thead><tr><th>Changed at</th><th>Field</th><th>Previous value</th><th>New value</th><th>Changed by</th></tr></thead><tbody>' + changes.map(function (entry) {
-        var change = entry.change;
-        return '<tr><td>' + esc(formatDate(entry.event.created_at)) + '</td><td><strong>' + esc(change.field || change.name || change[0] || '') + '</strong></td><td>' + esc(change.old ?? change.before ?? change[1] ?? '') + '</td><td>' + esc(change.new ?? change.after ?? change[2] ?? '') + '</td><td>' + esc(entry.event.actor_name || entry.event.actor_id || '') + '</td></tr>';
-      }).join('') + '</tbody></table></div>' : '';
-    } else if (state.activeHistoryTab === 'access') {
-      var accesses = state.reportEvents.filter(function (event) { return /read|view|download|disclos|access|share/i.test(String(event.action || '')); });
-      var embeddedAccess = report.access_events || report.disclosures || report.access_history || [];
-      if (Array.isArray(embeddedAccess)) accesses = accesses.concat(embeddedAccess);
-      html = accesses.length ? '<div class="table-scroll"><table><thead><tr><th>Accessed at</th><th>Actor</th><th>Purpose</th><th>IP address</th><th>Trace ID</th><th>Action</th></tr></thead><tbody>' + accesses.map(function (event) {
-        return '<tr><td>' + esc(formatDate(event.created_at)) + '</td><td>' + esc(event.actor_name || event.actor_id || '') + '</td><td>' + esc(event.purpose || '') + '</td><td>' + esc(event.ip_address || '') + '</td><td><code>' + esc(event.trace_id || '') + '</code></td><td>' + esc(event.action || '') + '</td></tr>';
-      }).join('') + '</tbody></table></div>' : '';
-    } else {
-      var linked = [
-        ['Consultation', report.consultation_id, report.consultation_state],
-        ['Patient', report.patient_id, report.patient_name],
-        ['Cardiologist', report.clinician_id, report.clinician_name]
-      ];
-      var relatedItems = linked.filter(function (item) { return item[1] || item[2]; });
-      var ecgId = ecgReference(report);
-      if (ecgId) relatedItems.push(['ECG recording', ecgId, report.ecg_recording_name || (report.ecg_recording && report.ecg_recording.name) || '']);
-      var apiRelated = report.related_records || [];
-      if (Array.isArray(apiRelated)) relatedItems = relatedItems.concat(apiRelated.map(function (item) { return [item.type || item.record_type || '', item.id || item.record_id || '', item.title || item.name || '']; }).filter(function (item) { return item[0] || item[1] || item[2]; }));
-      html = '<div class="history-section-head"><div><h3>Related records</h3><p>Linked care records</p></div></div><div class="related-grid">' + relatedItems.map(function (item) {
-        return '<div class="panel padded"><small>' + esc(item[0].toUpperCase()) + '</small><strong>' + esc(item[1] || '') + '</strong><p>' + esc(item[2] || '') + '</p></div>';
-      }).join('') + '</div>';
-    }
-    $('#reportHistoryContent').html(html);
+  function renderRelated() {
+    var report = state.report || {};
+    var ecg = report.ecg_recording || {};
+    var linked = [
+      { type: 'Consultation', id: report.consultation_id, title: 'Clinical care encounter' },
+      { type: 'ECG recording', id: ecg.id, title: ecg.recorded_at ? 'Recorded ' + dateLabel(ecg.recorded_at) : 'Linked ECG recording' },
+      { type: 'Patient', id: report.patient_id, title: report.patient_name }
+    ].filter(function (item) { return item.id; });
+    return '<div class="history-section-head"><div><h3>Related records</h3><p>Records linked to this clinical report</p></div></div><div class="related-grid">' + linked.map(function (item) { return '<article><small>' + safe(item.type.toUpperCase()) + '</small><strong>' + safe(item.type === 'ECG recording' ? 'ECG-' + item.id : item.id) + '</strong><p>' + safe(item.title || '—') + '</p></article>'; }).join('') + '</div>';
   }
 
-  function renderHistory() {
-    if (!state.activeReport || state.pendingHistory) return;
-    renderHistorySummary();
-    renderHistoryTab();
+  function renderTab() {
+    if (!state.report) return;
+    if (state.activeTab === 'overview') content.innerHTML = renderOverview();
+    else if (state.activeTab === 'timeline') content.innerHTML = renderTimeline();
+    else if (state.activeTab === 'changes') content.innerHTML = renderChanges();
+    else if (state.activeTab === 'access') content.innerHTML = renderAccess();
+    else content.innerHTML = renderRelated();
+    if (window.hydrate) window.hydrate(content);
   }
 
-  function openHistory(report) {
-    if (!report) return;
-    state.activeReport = report;
-    state.activeHistoryTab = 'overview';
-    state.reportEvents = [];
-    state.consultationEvents = [];
-    state.pendingHistory = 2;
-    state.historyError = false;
-    $('#reportHistoryTabs button').removeClass('active').filter('[data-history-tab="overview"]').addClass('active');
-    $('#reportHistoryType').text('CLINICAL REPORT • ' + reportCode(report));
-    $('#reportHistoryTitle').text(reportCode(report));
-    $('#reportHistorySubtitle').text((report.patient_name || '') + (report.patient_name && report.state ? ' • ' : '') + (report.state ? 'Current status: ' + String(report.state).replace(/_/g, ' ') : ''));
-    $('#reportHistorySummary').empty();
-    $('#reportHistoryContent').html('<p class="profile-note">Loading report audit data…</p>');
-    $historyModal.addClass('open').attr('aria-hidden', 'false');
-    $backdrop.addClass('show');
-    $('body').addClass('no-scroll');
-
-    function settled() {
-      state.pendingHistory -= 1;
-      if (!state.pendingHistory) renderHistory();
-    }
-    apiRequest('GET', 'admin/audit-events', { resource_type: 'clinical_report', resource_id: report.id })
-      .done(function (response) { state.reportEvents = Array.isArray(response && response.data) ? response.data : []; })
-      .fail(function () { state.historyError = true; })
-      .always(settled);
-    apiRequest('GET', 'admin/audit-events', { resource_type: 'consultation', resource_id: report.consultation_id })
-      .done(function (response) { state.consultationEvents = Array.isArray(response && response.data) ? response.data : []; })
-      .fail(function () { state.historyError = true; })
-      .always(settled);
+  function closeModal() {
+    modal.classList.remove('open');
+    modal.setAttribute('aria-hidden', 'true');
+    if (backdrop) backdrop.classList.remove('show');
   }
 
-  function closeHistory() {
-    $historyModal.removeClass('open').attr('aria-hidden', 'true');
-    $backdrop.removeClass('show');
-    $('body').removeClass('no-scroll');
+  function downloadPdf(reportId) {
+    fetch(window.apiCallUrl + 'admin/clinical-reports/' + encodeURIComponent(reportId) + '/pdf', {
+      method: 'GET',
+      headers: { Authorization: 'Bearer ' + (window.apiToken || ''), Accept: 'application/pdf' }
+    }).then(function (response) {
+      if (!response.ok) return response.json().then(function (body) { throw new Error(body.message || 'PDF download failed.'); });
+      return response.blob();
+    }).then(function (blob) {
+      var url = window.URL.createObjectURL(blob);
+      var link = document.createElement('a');
+      link.href = url;
+      link.download = 'clinical-report-' + reportId + '.pdf';
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.URL.revokeObjectURL(url);
+    }).catch(function (error) { notify('PDF download failed', error.message || 'Could not download the report PDF.'); });
   }
 
-  $page.on('input', '#reportSearch', function () {
-    state.search = this.value.trim();
-    renderRows();
-  });
-  $page.on('change', '#reportStatusFilter', function () {
-    state.status = this.value;
-    loadReports(1);
-  });
-  $page.on('click', '[data-report-open], [data-report-history]', function () {
-    var reportId = this.dataset.reportOpen || this.dataset.reportHistory;
-    var report = state.rows.find(function (item) { return String(item.id) === String(reportId); });
-    if (report) this.hasAttribute('data-report-history') ? openHistory(report) : openReport(report);
-  });
-  $('#reportPrevious').on('click', function () { if (state.page > 1) loadReports(state.page - 1); });
-  $('#reportNext').on('click', function () { if (state.page < state.lastPage) loadReports(state.page + 1); });
-  $('#closeReportHistory').on('click', closeHistory);
-  $('#closeReportDetail').on('click', closeReport);
-  $detailModal.on('click', function (event) { if (event.target === this) closeReport(); });
-  $('#reportDetailHistory').on('click', function () {
-    var title = $('#reportDetailTitle').text();
-    var report = state.rows.find(function (item) { return reportCode(item) === title; });
-    closeReport();
-    if (report) openHistory(report);
-  });
-  $('#reportHistoryTabs').on('click', '[data-history-tab]', function () {
-    state.activeHistoryTab = this.dataset.historyTab;
-    $('#reportHistoryTabs button').removeClass('active');
-    $(this).addClass('active');
-    renderHistoryTab();
-  });
-  $backdrop.on('click.reports', closeHistory);
-  $(document).on('keydown.reports', function (event) {
-    if (event.key === 'Escape') { closeHistory(); closeReport(); }
-  });
+  function downloadWaveform(recordingId) {
+    fetch(window.apiCallUrl + 'me/ecg-recordings/' + encodeURIComponent(recordingId) + '/waveform', {
+      method: 'GET',
+      headers: { Authorization: 'Bearer ' + (window.apiToken || ''), Accept: 'application/octet-stream, application/json' }
+    }).then(function (response) {
+      if (!response.ok) return response.json().then(function (body) { throw new Error(body.message || 'Waveform download failed.'); });
+      return response.blob();
+    }).then(function (blob) {
+      var url = window.URL.createObjectURL(blob);
+      var link = document.createElement('a');
+      link.href = url;
+      link.download = 'ecg-waveform-' + recordingId;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(function () { window.URL.revokeObjectURL(url); }, 1000);
+    }).catch(function (error) { notify('Waveform unavailable', error.message || 'Could not download the secure waveform.'); });
+  }
+  function exportAccessRows(events, name) {
+    if (!events.length) return notify('Access export', 'There are no report access events to export.');
+    var headers = ['Timestamp', 'Actor', 'Role', 'Action', 'Purpose', 'Source', 'IP address', 'Outcome', 'Trace ID'];
+    var lines = [headers].concat(events.map(function (event) { return [event.timestamp, event.actor_name, event.actor_role, event.action, event.purpose, event.source, event.ip_address, event.outcome, event.trace_id]; })).map(function (fields) {
+      return fields.map(function (value) { return '"' + String(value === null || value === undefined ? '' : value).replace(/"/g, '""') + '"'; }).join(',');
+    });
+    var blob = new Blob(['\ufeff' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
+    var url = window.URL.createObjectURL(blob);
+    var link = document.createElement('a');
+    link.href = url;
+    link.download = name;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.URL.revokeObjectURL(url);
+  }
+  function exportRows(rows, name) {
+    if (!rows.length) return notify('Report export', 'There are no report rows to export.');
+    var headers = ['Report ID', 'Consultation ID', 'Patient', 'ECG recording', 'Cardiologist', 'Finding', 'Status', 'Overdue', 'Report due'];
+    var lines = [headers].concat(rows.map(function (row) { return [row.id, row.consultation_id, row.patient_name, row.ecg_recording && row.ecg_recording.id, row.clinician_name, row.clinical_finding || row.interpretation, stateLabel(row.state), row.report_overdue ? 'Yes' : 'No', row.report_due_at]; })).map(function (fields) {
+      return fields.map(function (value) { return '"' + String(value === null || value === undefined ? '' : value).replace(/"/g, '""') + '"'; }).join(',');
+    });
+    var blob = new Blob(['\ufeff' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
+    var url = window.URL.createObjectURL(blob);
+    var link = document.createElement('a');
+    link.href = url;
+    link.download = name;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.URL.revokeObjectURL(url);
+  }
 
-  loadReports(1);
-})(window.jQuery);
+  $('#reportSearch').addEventListener('input', function () { state.search = this.value.trim(); renderRows(); });
+  $('#reportStateFilter').addEventListener('change', function () { state.status = this.value; renderRows(); });
+  $('#exportReportRegister').addEventListener('click', function () { exportRows(state.rows, 'clinical-report-register.csv'); });
+  $('#reportRows').addEventListener('click', function (event) {
+    var open = event.target.closest('[data-report-open]');
+    var history = event.target.closest('[data-report-history]');
+    if (open) { openModal(open.dataset.reportOpen, 'overview'); return; }
+    if (history) { openModal(history.dataset.reportHistory, 'timeline'); }
+  });
+  document.querySelector('#closeReportHistory').addEventListener('click', closeModal);
+  modal.addEventListener('click', function (event) { if (event.target === modal) closeModal(); });
+  document.querySelector('#reportHistoryTabs').addEventListener('click', function (event) {
+    var tab = event.target.closest('[data-report-tab]');
+    if (!tab) return;
+    state.activeTab = tab.dataset.reportTab;
+    $$('#reportHistoryTabs button').forEach(function (button) { button.classList.toggle('active', button === tab); });
+    renderTab();
+  });
+  content.addEventListener('click', function (event) {
+    var pdf = event.target.closest('[data-report-pdf]');
+    if (pdf) { downloadPdf(pdf.dataset.reportPdf); return; }
+    var waveform = event.target.closest('[data-report-waveform]');
+    if (waveform) { downloadWaveform(waveform.dataset.reportWaveform); return; }
+    var exportAccess = event.target.closest('[data-report-access-export]');
+    if (exportAccess && state.history) exportAccessRows((state.history.events || []).filter(function (item) { return /view|history_viewed|pdf_downloaded|released|disclos|download/i.test(String(item.action || '')); }), 'clinical-report-access-' + state.report.id + '.csv');
+  });
+  document.addEventListener('keydown', function (event) { if (event.key === 'Escape' && modal.classList.contains('open')) closeModal(); });
+
+  var title = page.querySelector('.page-head h2');
+  var crumb = document.querySelector('#crumb');
+  if (title && crumb) crumb.textContent = title.textContent.trim();
+  loadReports();
+})();

@@ -112,7 +112,6 @@ $pageType = getPageTypeFromUrl($currentUrl);
 $urlActionType = isset($_GET['action']) ? $_GET['action'] : '';
 $pageJsPath = '';
 // echo $pageType; 
-// DFA($managementPages);
 // Handling dynamic management pages
 if (array_key_exists($pageType, $managementPages)) {
     // Get the entity (e.g., 'hospital', 'patient') from the management type
