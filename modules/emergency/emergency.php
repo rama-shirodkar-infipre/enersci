@@ -7,8 +7,8 @@
       <p>Clinically governed abnormality alerts, rapid specialist matching and accountable referral coordination.</p>
     </div>
     <div class="head-actions">
-      <button type="button" class="secondary-btn" id="emergencyExportBtn"><span data-icon="download"></span> Export register</button>
-      <button type="button" class="primary-small" id="logEmergencyBtn"><span data-icon="plus"></span> Log emergency</button>
+      <button type="button" class="secondary-btn" id="emergencyExportBtn" data-module-action="exports:view"><span data-icon="download"></span> Export register</button>
+      <button type="button" class="primary-small" id="logEmergencyBtn" data-module-action="emergency:add"><span data-icon="plus"></span> Log emergency</button>
     </div>
   </div>
 
@@ -113,7 +113,7 @@
       <span><i></i> ENERSCI emergency audit</span>
       <div id="recordActions">
         <button type="button" class="secondary-btn" id="recordPatientHistoryBtn">Patient history</button>
-        <button type="button" class="primary-small" id="recordReferralBtn">Coordinate referral</button>
+        <button type="button" class="primary-small" id="recordReferralBtn" data-module-action="emergency:edit">Coordinate referral</button>
         <button type="button" class="secondary-btn" id="recordCloseButton">Close</button>
       </div>
     </footer>
@@ -133,7 +133,7 @@
       <div class="modal-body" id="modalBody"></div>
       <div class="modal-foot">
         <button type="button" class="secondary-btn" id="cancelModal">Cancel</button>
-        <button type="submit" class="primary-small" id="modalSubmit">Submit</button>
+        <button type="submit" class="primary-small" id="modalSubmit" data-module-action="emergency:add">Submit</button>
       </div>
     </form>
   </div>

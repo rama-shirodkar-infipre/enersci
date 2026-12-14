@@ -6,6 +6,7 @@
   if (!host || !modal || !form) return;
   var moduleRows = [];
   var editingKey = null;
+  var sidebarIconKeys = ['grid','chart','users','stethoscope','activity','video','wallet','file','bell','support','device','settings'];
   function esc(value) { return String(value == null ? '' : value).replace(/[&<>"']/g, function (char) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]; }); }
   function request(method, url, data) {
     return window.jQuery.ajax({url:window.apiCallUrl + url,method:method,headers:{Authorization:'Bearer ' + (window.apiToken || ''),Accept:'application/json'},...(data?{contentType:'application/json',data:JSON.stringify(data)}:{})});
@@ -35,11 +36,19 @@
   modal.addEventListener('click',function(event){if(event.target===modal)closeModal();});
   document.getElementById('backdrop').addEventListener('click',closeModal);
   window.addEventListener('keydown',function(event){if(event.key==='Escape'&&modal.classList.contains('open'))closeModal();});
+  form.elements.icon_name.addEventListener('input',function(){this.setCustomValidity('');});
   form.addEventListener('submit',function(event){
     event.preventDefault();
     var page=form.elements.page_key.value.trim();
+    var iconName=form.elements.icon_name.value.trim().toLowerCase();
+    form.elements.icon_name.value=iconName;
+    if(iconName&&!sidebarIconKeys.includes(iconName)){
+      form.elements.icon_name.setCustomValidity('Enter one of the supported icon keys listed below the field.');
+      form.elements.icon_name.reportValidity();
+      return;
+    }
     var submit=document.getElementById('moduleSubmitButton');
-    var payload={display_name:form.elements.display_name.value.trim(),page_key:page||null,nav_group:form.elements.nav_group.value||null,icon_name:form.elements.icon_name.value||null,is_navigation:Boolean(page)};
+    var payload={display_name:form.elements.display_name.value.trim(),page_key:page||null,nav_group:form.elements.nav_group.value||null,icon_name:iconName||null,is_navigation:Boolean(page)};
     if(!editingKey)payload.key=form.elements.key.value.trim();
     submit.disabled=true; document.getElementById('moduleCreateError').textContent='';
     request(editingKey?'PATCH':'POST',editingKey?'admin/modules/'+encodeURIComponent(editingKey):'admin/modules',payload)

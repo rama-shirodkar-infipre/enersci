@@ -6,7 +6,7 @@
       <h2>Support &amp; issue management</h2>
       <p>Patient, cardiologist and device cases with accountable service levels.</p>
     </div>
-    <button type="button" class="primary-small" id="createTicketBtn"><span data-icon="plus"></span> Create ticket</button>
+    <button type="button" class="primary-small" id="createTicketBtn" data-module-action="support:add"><span data-icon="plus"></span> Create ticket</button>
   </div>
 
   <?php include __DIR__ . '/../../includes/page-visual-banner.php'; ?>
@@ -79,7 +79,7 @@
       <div class="modal-body" id="modalBody"></div>
       <div class="modal-foot">
         <button type="button" class="secondary-btn" id="cancelModal">Cancel</button>
-        <button type="submit" class="primary-small" id="modalSubmit">Create ticket</button>
+        <button type="submit" class="primary-small" id="modalSubmit" data-module-action="support:add">Create ticket</button>
       </div>
     </form>
   </div>

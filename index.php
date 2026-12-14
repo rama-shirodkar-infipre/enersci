@@ -30,6 +30,18 @@ if ($pagePath === 'modules/static/sign-in.php') {
     include __DIR__ . '/includes/template-footer.php';
     exit();
 }
+
+// Password setup and recovery pages must remain standalone even when an admin
+// session exists in this browser (for example, when opening an invite email).
+if (in_array($pageType, ['forgot-password', 'change-password'], true)) {
+    $templatePage = 'sign-in';
+    include __DIR__ . '/includes/template-headerStyle.php';
+    echo '<body class="template-login">';
+    include __DIR__ . '/' . $pagePath;
+    include __DIR__ . '/includes/template-footer.php';
+    exit();
+}
+
 $isTemplateRoute = $pagePath === 'modules/dashboard/dashboard.php' || in_array($pageType, [
     'dashboard', 'analytics', 'patients', 'cardiologists', 'ecg', 'consultations',
     'emergency', 'specialists', 'payments', 'reports', 'notifications', 'support',

@@ -13,7 +13,7 @@
           <label>Display name<input name="display_name" placeholder="e.g. Quality reports" required></label>
           <label>Page route<input name="page_key" placeholder="e.g. reports" pattern="[a-z][a-z0-9_-]*"><small>Leave empty if this module should not appear in the sidebar.</small></label>
           <label>Sidebar group<select name="nav_group"><option value="">No sidebar group</option><option>OVERVIEW</option><option>CARE NETWORK</option><option>OPERATIONS</option><option>SYSTEM</option></select></label>
-          <label>Icon<select name="icon_name"><option value="grid">Grid</option><option value="users">Users</option><option value="activity">Activity</option><option value="video">Video</option><option value="stethoscope">Specialist</option><option value="device">Device</option><option value="support">Support</option><option value="bell">Bell</option><option value="wallet">Wallet</option><option value="file">File</option><option value="settings">Settings</option></select></label>
+          <label>Icon name<input name="icon_name" type="text" maxlength="40" placeholder="e.g. grid, users, activity" autocomplete="off"><small>Enter a sidebar icon key: grid, chart, users, stethoscope, activity, video, wallet, file, bell, support, device, or settings.</small></label>
         </div><p class="module-create-error" id="moduleCreateError" role="alert"></p></div>
         <div class="modal-foot"><button class="secondary-btn" type="button" id="cancelModuleModal">Cancel</button><button class="primary-small" type="submit" id="moduleSubmitButton">Add module</button></div>
       </form>

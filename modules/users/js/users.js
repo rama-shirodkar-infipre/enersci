@@ -15,7 +15,7 @@
     body.innerHTML = records.map(function (u) {
       var name = u.name || '';
       return '<tr><td><div class="person-cell"><span class="avatar">' + esc(name.split(/\s+/).map(function(p){return p[0] || '';}).slice(0,2).join('').toUpperCase()) + '</span><div><strong>' + esc(name) + '</strong><small>' + esc(u.email || u.phone || '') + '</small></div></div></td><td>' + esc(rolesFor(u).map(function(r){return r.name;}).join(', ') || 'No role') + '</td><td>' + esc(u.scope_name || u.scope_type || 'All regions') + '</td><td>' + esc(u.last_active_at || 'Never') + '</td><td>' + (u.mfa_required ? 'Required' : 'Optional') + '</td><td>' + esc(u.status) + '</td><td><button class="row-action" data-manage-user="' + u.id + '" data-module-action="users:edit">Manage</button> <button class="history-btn" data-user-history="' + u.id + '" data-module-action="audit:view">History</button></td></tr>';
-    }).join('') || '<tr><td colspan="7">No staff users found.</td></tr>';
+    }).join('') || '<tr><td colspan="7">No staff users found.</td></tr>';    Array.prototype.forEach.call(body.querySelectorAll('tr'),function(row,index){var user=records[index];if(!user||user.status!=='pending_verification')return;var steps={};(user.timeline||[]).forEach(function(step){steps[step.step]=step.status==='done';});var ready=steps.invitation_sent&&steps.password_changed&&steps.mfa_enabled;row.lastElementChild.insertAdjacentHTML('afterbegin','<button class="row-action" data-resend-invitation="'+user.id+'" data-module-action="users:edit">Resend invite</button> <button class="row-action" data-approve-user="'+user.id+'" data-module-action="users:edit" '+(ready?'':'disabled title="Password setup and authenticator verification must be complete first."')+'>Approve</button> ');});
   }
   function renderRoles() {
     if (!$('#roleList')) return;
@@ -135,7 +135,7 @@
       renderHistoryTab();
     }).fail(function(xhr){$('#historyContent').innerHTML='<p class="history-error">'+esc(error(xhr))+'</p>';notify(error(xhr),true);});
   }
-  page.addEventListener('click',function(e){
+  page.addEventListener('click',function(e){var approve=e.target.closest('[data-approve-user]');var resend=e.target.closest('[data-resend-invitation]');if(!approve&&!resend)return;e.preventDefault();e.stopImmediatePropagation();var button=approve||resend;var action=approve?'approve':'resend-invitation';if(approve&&!window.confirm('Approve this user and enable platform access?'))return;button.disabled=true;var userId=approve?approve.dataset.approveUser:resend.dataset.resendInvitation;request('POST','admin/users/'+userId+'/'+action,{}).done(function(response){notify(response.message||(approve?'User approved.':'Invitation email sent.'));loadUsers();}).fail(function(xhr){notify(error(xhr),true);}).always(function(){button.disabled=false;});},true);  page.addEventListener('click',function(e){
     var b=e.target.closest('button'); if(!b)return;
     if(b.matches('[data-toggle-module]')) {e.preventDefault();e.stopImmediatePropagation();request('PATCH','admin/modules/'+encodeURIComponent(b.dataset.toggleModule),{is_active:b.dataset.active!=='1'}).done(function(){notify('Module status updated.');loadRoles();}).fail(function(xhr){notify(error(xhr),true);});}
     else if(b.matches('[data-save-permissions]')) {e.preventDefault();e.stopImmediatePropagation();saveCurrentPermissions(b);}

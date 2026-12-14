@@ -7,15 +7,15 @@
   var actions = [['can_view', 'View'], ['can_add', 'Add'], ['can_edit', 'Edit'], ['can_delete', 'Delete']];
   function esc(value) {
     return String(value == null ? '' : value).replace(/[&<>"']/g, function (char) {
-      return {'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'}[char];
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char];
     });
   }
   function request(method, url, data) {
     return window.jQuery.ajax({
       url: window.apiCallUrl + url,
       method: method,
-      headers: {Authorization: 'Bearer ' + (window.apiToken || ''), Accept: 'application/json'},
-      ...(data ? {contentType: 'application/json', data: JSON.stringify(data)} : {})
+      headers: { Authorization: 'Bearer ' + (window.apiToken || ''), Accept: 'application/json' },
+      ...(data ? { contentType: 'application/json', data: JSON.stringify(data) } : {})
     });
   }
   function syncBulkChecks() {
@@ -57,7 +57,7 @@
       '</tr></thead><tbody>' + rows + '</tbody></table></div><div class="permission-access-foot"><span>Unselected permissions are denied.</span><button type="button" class="primary-small" id="saveAccessPermissions">Save permissions</button></div></div>';
 
     var roleSelect = window.jQuery('#permissionRoleSelect');
-    if (window.jQuery.fn.select2) roleSelect.select2({placeholder: 'Search roles', minimumResultsForSearch: 0, width: '260px', dropdownParent: window.jQuery(document.body)});
+    if (window.jQuery.fn.select2) roleSelect.select2({ placeholder: 'Search roles', minimumResultsForSearch: 0, width: '260px', dropdownParent: window.jQuery(document.body) });
     syncBulkChecks();
   }
   window.jQuery(host).on('change select2:select', '#permissionRoleSelect', function () {
@@ -81,7 +81,7 @@
     if (event.target.id !== 'saveAccessPermissions') return;
     var roleId = Number(selected);
     var payload = modules.map(function (module) {
-      var item = {module_key: module.key};
+      var item = { module_key: module.key };
       actions.forEach(function (action) {
         var input = host.querySelector('[data-key="' + module.key + '"][data-action="' + action[0] + '"]');
         item[action[0]] = Boolean(input && input.checked);
@@ -89,7 +89,7 @@
       return item;
     });
     event.target.disabled = true;
-    request('PUT', 'admin/roles/' + roleId + '/module-permissions', {permissions: payload})
+    request('PUT', 'admin/roles/' + roleId + '/module-permissions', { permissions: payload })
       .done(function () {
         permissions[roleId] = {};
         payload.forEach(function (item) { var key = item.module_key; delete item.module_key; permissions[roleId][key] = item; });

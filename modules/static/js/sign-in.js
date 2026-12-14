@@ -60,21 +60,31 @@ jQuery(function ($) {
         .append($('<small></small>').text(done ? (step.completed_at || 'Completed') : 'Pending')).appendTo($list);
     });
     $panel.append($list);
-    var mfa = (user.timeline || []).find(function (step) { return step.step === 'mfa_enabled'; });
-    if (mfa && mfa.status !== 'done') {
-      var $confirm = $('<button class="primary-btn onboarding-confirm" type="button">Confirm MFA is enabled</button>');
-      $confirm.on('click', function () {
-        $confirm.prop('disabled', true).text('Saving…');
-        $.ajax({url: window.apiCallUrl + 'me/onboarding/mfa', method: 'POST', contentType: 'application/json',
-          headers: {Authorization: 'Bearer ' + token, Accept: 'application/json'}, data: JSON.stringify({enabled: true})})
-          .done(function () { $panel.find('.onboarding-timeline li').eq(2).addClass('is-done').find('.onboarding-status').text('✓'); $panel.find('.onboarding-timeline li').eq(2).find('small').text('Completed'); $confirm.remove(); $panel.append('<p class="onboarding-waiting">Your account is waiting for administrator approval.</p>'); })
-          .fail(function (xhr) { $confirm.prop('disabled', false).text('Confirm MFA is enabled'); showError(getErrorMessage(xhr)); });
+    var mfa=(user.timeline||[]).find(function(step){return step.step==='mfa_enabled';});
+    if(mfa&&mfa.status!=='done'){
+      var $setup=$('<div class="onboarding-mfa"><h3>Set up your authenticator</h3><p>Add this secret to your authenticator app, then verify the current six-digit code.</p><code class="onboarding-secret">Loading…</code><form><label>Authenticator code<input name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required></label><p class="onboarding-error" role="alert"></p><button class="primary-btn" type="submit">Verify authenticator</button></form></div>');
+      $panel.append($setup);
+      $.ajax({url:window.apiCallUrl+'me/onboarding/mfa/setup',method:'POST',contentType:'application/json',headers:{Authorization:'Bearer '+token,Accept:'application/json'},data:'{}'})
+        .done(function(response){$setup.find('.onboarding-secret').text(response.data.secret);})
+        .fail(function(xhr){$setup.find('.onboarding-error').text(getErrorMessage(xhr));});
+      $setup.find('form').on('submit',function(event){event.preventDefault();var $verify=$(this).find('button');$verify.prop('disabled',true);$.ajax({url:window.apiCallUrl+'me/onboarding/mfa',method:'POST',contentType:'application/json',headers:{Authorization:'Bearer '+token,Accept:'application/json'},data:JSON.stringify({code:$(this).find('[name="code"]').val().trim()})})
+        .done(function(response){$setup.remove();$panel.append($('<p class="onboarding-waiting"></p>').text(response.message||'Authenticator verified. Your account is waiting for administrator approval.'));$panel.find('.onboarding-timeline li').eq(2).addClass('is-done').find('.onboarding-status').text('✓');$panel.find('.onboarding-timeline li').eq(2).find('small').text('Completed');})
+        .fail(function(xhr){$setup.find('.onboarding-error').text(getErrorMessage(xhr));$verify.prop('disabled',false);});
       });
-      $panel.append($confirm);
-    } else {
-      $panel.append('<p class="onboarding-waiting">Your account is waiting for administrator approval.</p>');
-    }
+    } else $panel.append('<p class="onboarding-waiting">Your account is waiting for administrator approval.</p>');
     $('.login-card').append($panel);
+  }
+
+  function showMfaChallenge(challengeToken, identifier) {
+    setLoading(false);
+    $('.login-card > :not(.eyebrow)').hide();
+    var $panel=$('<section class="onboarding-panel"><h2>Verify it’s you</h2><p>Enter the six-digit code from your authenticator app.</p><form id="loginMfaForm"><label for="loginMfaCode">Authenticator code</label><input id="loginMfaCode" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required><div class="login-error show" role="alert"></div><button class="primary-btn" type="submit">Verify and sign in</button></form></section>');
+    $('.login-card').append($panel);
+    $panel.find('form').on('submit',function(event){event.preventDefault();var $submit=$(this).find('button');$submit.prop('disabled',true);$panel.find('.login-error').text('');
+      $.ajax({url:window.apiCallUrl+'me/mfa/verify',method:'POST',contentType:'application/json',headers:{Authorization:'Bearer '+challengeToken,Accept:'application/json'},data:JSON.stringify({code:$(this).find('[name="code"]').val().trim()})})
+        .done(function(response){var data=response.data||{};saveSession(data.access_token||data.token,data.user||{},identifier);})
+        .fail(function(xhr){$panel.find('.login-error').text(getErrorMessage(xhr));$submit.prop('disabled',false);});
+    });
   }
 
   // call the API login 
@@ -109,6 +119,10 @@ jQuery(function ($) {
         if (!token) {
           setLoading(false);
           showError('Login worked but no token was returned by the API.');
+          return;
+        }
+        if (data.mfa_required && data.challenge_token) {
+          showMfaChallenge(data.challenge_token, identifier);
           return;
         }
         if (user.onboarding_only) {

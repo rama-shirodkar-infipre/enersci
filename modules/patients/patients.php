@@ -4,7 +4,7 @@
     <div><span class="eyebrow">CARE NETWORK</span>
       <h2>Patient management</h2>
       <p>Search, review and support every patient across the network.</p>
-    </div><button class="primary-small" id="addPatient" type="button"><span data-icon="plus"></span> Register patient</button>
+    </div><button class="primary-small" id="addPatient" type="button" data-module-action="patients:add"><span data-icon="plus"></span> Register patient</button>
   </div>
   <?php include __DIR__ . '/../../includes/page-visual-banner.php'; ?>
 
@@ -78,7 +78,7 @@
       <div class="modal-body" id="modalBody"></div>
       <div class="modal-foot">
         <button type="button" class="secondary-btn" id="cancelModal">Cancel</button>
-        <button type="submit" class="primary-small" id="modalSubmit">Register patient</button>
+        <button type="submit" class="primary-small" id="modalSubmit" data-module-action="patients:add">Register patient</button>
       </div>
     </form>
   </div>
