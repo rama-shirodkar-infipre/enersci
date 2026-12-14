@@ -1,7 +1,7 @@
 <aside class="sidebar" id="sidebar">
       <div class="side-brand"><span class="side-brand-logo"><img src="<?php echo htmlspecialchars($siteUrl, ENT_QUOTES, 'UTF-8'); ?>assets/images/enersci-logo.jpeg" alt="ENERSCI"></span><div><strong>ENERSCI</strong><small>Cardiac Care</small></div><button class="close-side" id="closeSide" type="button" aria-label="Close navigation menu">×</button></div>
       <div class="live-chip"><i></i> Platform operational</div>
-      <nav id="nav">
+      <nav id="nav" data-active-page="<?php echo htmlspecialchars($templateActivePage ?? 'dashboard', ENT_QUOTES, 'UTF-8'); ?>">
         <span class="nav-label">OVERVIEW</span>
         <a class="nav-item <?php echo ($templateActivePage ?? 'dashboard') === 'dashboard' ? 'active' : ''; ?>" data-page="dashboard" href="<?php echo htmlspecialchars($siteUrl . 'dashboard', ENT_QUOTES, 'UTF-8'); ?>"><span data-icon="grid"></span>Command centre</a>
         <a class="nav-item <?php echo ($templateActivePage ?? 'dashboard') === 'analytics' ? 'active' : ''; ?>" data-page="analytics" href="<?php echo htmlspecialchars($siteUrl . 'analytics', ENT_QUOTES, 'UTF-8'); ?>"><span data-icon="chart"></span>Analytics</a>

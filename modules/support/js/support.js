@@ -190,7 +190,7 @@ jQuery(function ($) {
     $('#supCriticalCount').text(criticalOpen);
     $('#supDeviceCasesCount').text(deviceCases);
     $('#supDueTodayCount').text(res && res.due_today_count !== undefined ? res.due_today_count : '—');
-    $('#supWithinSla').text(res && res.within_sla_percent !== undefined ? res.within_sla_percent + '%' : '—');
+    $('#supWithinSla').text(res && res.within_sla_percent !== undefined && res.within_sla_percent !== null ? res.within_sla_percent + '%' : '—');
   }
 
   function renderBoard() {
@@ -276,7 +276,7 @@ jQuery(function ($) {
 
     var timelineHtml = events.length
       ? '<div class="timeline-mini">' + events.map(function (ev, idx) {
-        return '<div class="done"><i>' + (idx + 1) + '</i><p><strong>' + esc(String(ev.type || 'event').replace(/_/g, ' ')) + '</strong><small>' + esc(ev.message || '—') + ' &bull; ' + esc(formatDate(ev.created_at)) + '</small></p></div>';
+        return '<div class="done"><i>' + (idx + 1) + '</i><p><strong>' + esc(String(ev.type || 'event').replace(/_/g, ' ') + (ev.actor_name ? ' by ' + ev.actor_name : '')) + '</strong><small>' + esc(ev.message || '—') + ' &bull; ' + esc(formatDate(ev.created_at)) + '</small></p></div>';
       }).join('') + '</div>'
       : '<p class="profile-note">No replies or events yet.</p>';
 

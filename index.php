@@ -33,7 +33,7 @@ if ($pagePath === 'modules/static/sign-in.php') {
 $isTemplateRoute = $pagePath === 'modules/dashboard/dashboard.php' || in_array($pageType, [
     'dashboard', 'analytics', 'patients', 'cardiologists', 'ecg', 'consultations',
     'emergency', 'specialists', 'payments', 'reports', 'notifications', 'support',
-    'facilities', 'fieldnetwork', 'users', 'infrastructure', 'coremaster', 'settings'
+    'facilities', 'fieldnetwork', 'users', 'access-control', 'module-master', 'infrastructure', 'coremaster', 'settings'
 ], true);
 
 if ($isTemplateRoute && !isset($_SESSION['token'])) {

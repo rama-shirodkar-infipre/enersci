@@ -24,6 +24,7 @@ document.querySelectorAll('[data-count]').forEach((element) => {
 <?php if (!empty($pageJsPath) && is_file(__DIR__ . '/../' . $pageJsPath)) { ?>
 <script src="<?php echo htmlspecialchars($siteUrl . $pageJsPath . '?v=' . filemtime(__DIR__ . '/../' . $pageJsPath), ENT_QUOTES, 'UTF-8'); ?>"></script>
 <?php } ?>
+<script src="<?php echo htmlspecialchars($siteUrl . 'assets/js/module-access.js?v=' . filemtime(__DIR__ . '/../assets/js/module-access.js'), ENT_QUOTES, 'UTF-8'); ?>"></script>
 </body>
 </html>
 <?php } ?>

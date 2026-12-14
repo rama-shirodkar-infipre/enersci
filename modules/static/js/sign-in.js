@@ -48,6 +48,35 @@ jQuery(function ($) {
     return role || 'Administrator';
   }
 
+  function showOnboarding(token, user) {
+    $('.login-card > :not(.eyebrow)').hide();
+    var $panel = $('<section class="onboarding-panel" aria-live="polite"></section>');
+    $panel.append('<h2>Complete your account setup</h2><p>Follow these steps before an administrator enables your access.</p>');
+    var $list = $('<ol class="onboarding-timeline"></ol>');
+    (user.timeline || []).forEach(function (step) {
+      var done = step.status === 'done';
+      $('<li></li>').toggleClass('is-done', done).append($('<span class="onboarding-status"></span>').text(done ? '✓' : '○'))
+        .append($('<span class="onboarding-label"></span>').text(step.label))
+        .append($('<small></small>').text(done ? (step.completed_at || 'Completed') : 'Pending')).appendTo($list);
+    });
+    $panel.append($list);
+    var mfa = (user.timeline || []).find(function (step) { return step.step === 'mfa_enabled'; });
+    if (mfa && mfa.status !== 'done') {
+      var $confirm = $('<button class="primary-btn onboarding-confirm" type="button">Confirm MFA is enabled</button>');
+      $confirm.on('click', function () {
+        $confirm.prop('disabled', true).text('Saving…');
+        $.ajax({url: window.apiCallUrl + 'me/onboarding/mfa', method: 'POST', contentType: 'application/json',
+          headers: {Authorization: 'Bearer ' + token, Accept: 'application/json'}, data: JSON.stringify({enabled: true})})
+          .done(function () { $panel.find('.onboarding-timeline li').eq(2).addClass('is-done').find('.onboarding-status').text('✓'); $panel.find('.onboarding-timeline li').eq(2).find('small').text('Completed'); $confirm.remove(); $panel.append('<p class="onboarding-waiting">Your account is waiting for administrator approval.</p>'); })
+          .fail(function (xhr) { $confirm.prop('disabled', false).text('Confirm MFA is enabled'); showError(getErrorMessage(xhr)); });
+      });
+      $panel.append($confirm);
+    } else {
+      $panel.append('<p class="onboarding-waiting">Your account is waiting for administrator approval.</p>');
+    }
+    $('.login-card').append($panel);
+  }
+
   // call the API login 
   function login() {
     $error.removeClass('show');
@@ -80,6 +109,11 @@ jQuery(function ($) {
         if (!token) {
           setLoading(false);
           showError('Login worked but no token was returned by the API.');
+          return;
+        }
+        if (user.onboarding_only) {
+          setLoading(false);
+          showOnboarding(token, user);
           return;
         }
         saveSession(token, user, identifier);
