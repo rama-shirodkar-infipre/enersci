@@ -8598,6 +8598,7 @@ select.select2-hidden-accessible {
 #page-users .timeline-state { display: inline-flex; padding: 4px 8px; border-radius: 20px; font-size: 11px; text-transform: capitalize; }
 #page-users .timeline-state.done { color: #147a5b; background: #e7f7f0; }
 #page-users .timeline-state.pending { color: #8a6417; background: #fff5dd; }
+#page-users .timeline-state.not-required { color: #5f6f83; background: #edf1f6; }
 #page-users .step-key { display: block; margin-top: 4px; }
 #page-users .history-loading, #page-users .history-error, #page-users .history-empty { padding: 18px; color: #708096; }
 #page-users #historyTabs button { cursor: pointer; }

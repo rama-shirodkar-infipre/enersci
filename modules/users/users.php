@@ -17,7 +17,7 @@
                               <label>Work email<input name="email" type="email" required></label>
                               <label class="role-field">Roles<div id="inviteRoleChoices"></div></label>
                               <label>Scope type<select name="scope_type"><option value="">All regions</option><option value="region">Region</option><option value="facility">Facility</option></select></label><label>Scope ID<input name="scope_id" type="number" min="1"></label>
-                              <label class="mfa-choice"><input name="mfa_required" type="checkbox" checked required> <span>Require MFA</span></label>
+                              <label class="mfa-choice"><input name="mfa_required" type="checkbox"> <span>Require MFA (authenticator setup after password)</span></label>
                         </div></div>
                         <div class="modal-foot"><button type="button" class="secondary-btn" id="cancelUserInvite">Cancel</button><button type="submit" class="primary-small">Send invitation</button></div>
                   </form>

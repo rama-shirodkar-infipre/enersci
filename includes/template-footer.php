@@ -1,7 +1,9 @@
 <?php if (($templatePage ?? '') === 'sign-in') { ?>
 <script>window.siteUrl = <?php echo json_encode($siteUrl); ?>; window.apiCallUrl = <?php echo json_encode($apiCallUrl); ?>;</script>
 <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
-<script src="<?php echo htmlspecialchars($siteUrl . $pageJsPath, ENT_QUOTES, 'UTF-8'); ?>"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<?php $templateJsFile = !empty($pageJsPath) ? __DIR__ . '/../' . $pageJsPath : null; $templateJsVersion = $templateJsFile && is_file($templateJsFile) ? filemtime($templateJsFile) : time(); ?>
+<script src="<?php echo htmlspecialchars($siteUrl . $pageJsPath . '?v=' . $templateJsVersion, ENT_QUOTES, 'UTF-8'); ?>"></script>
 </body>
 </html>
 <?php } else { ?>
