@@ -1,84 +1,15 @@
-<?php /* analytics module content */ ?>
-<section class="page active" id="page-analytics">
-  <div class="page-head">
-    <div><span class="eyebrow">OPERATIONAL INTELLIGENCE</span>
-      <h2>Network analytics</h2>
-      <p>Service demand, clinical turnaround, revenue and regional performance in one view.</p>
-    </div>
-    <div class="head-actions"><select class="control-select">
-        <option>Last 30 days</option>
-        <option>Last quarter</option>
-      </select><button class="secondary-btn demo-action" data-message="Analytics report exported">Export dashboard</button></div>
-  </div>
+﻿<?php /* Analytics live data view */ ?>
+<section class="page active" id="page-analytics" data-analytics-state="loading">
+  <div class="page-head"><div><span class="eyebrow">OPERATIONAL INTELLIGENCE</span><h2>Network analytics</h2><p>Service demand, ECG quality, report delivery and recorded financial activity.</p></div><div class="head-actions"><select class="control-select" data-period aria-label="Analytics period"><option value="7d">Last 7 days</option><option value="30d" selected>Last 30 days</option><option value="last_quarter">Last quarter</option></select><button class="secondary-btn" type="button" data-export-analytics>Export data</button></div></div>
   <?php include __DIR__ . '/../../includes/page-visual-banner.php'; ?>
   <div class="metric-grid compact-metrics">
-    <article class="metric-card"><span>Consultations completed</span>
-      <h3>4,286</h3>
-      <small>â†‘ 14.8% vs previous period</small>
-    </article>
-    <article class="metric-card"><span>Median report time</span>
-      <h3>18m</h3><small>Target: under 25 minutes</small>
-    </article>
-    <article class="metric-card"><span>Patient satisfaction</span>
-      <h3>4.7/5</h3><small>2,814 verified responses</small>
-    </article>
-    <article class="metric-card"><span>Collection rate</span>
-      <h3>96.2%</h3><small>TZS 284.6M collected</small>
-    </article>
+    <article class="metric-card"><span>Consultations completed</span><h3 data-bind="analytics.bookings.completed">—</h3><small data-bind="analytics.bookings.total" data-format="booking-total">Of — consultations in this period</small></article>
+    <article class="metric-card"><span>Median report turnaround</span><h3 data-bind="analytics.reports.turnaround_median_minutes" data-format-turnaround>—</h3><small data-bind="analytics.reports.released" data-format="released-count">— reports released in this period</small></article>
+    <article class="metric-card"><span>ECG acceptable signal</span><h3 data-bind="analytics.ecg_activity.acceptable_quality_percent" data-format="percent">—</h3><small data-bind="analytics.ecg_activity.quality_assessed" data-format="assessed">— recordings assessed</small></article>
+    <article class="metric-card"><span>Recorded ledger activity</span><h3 data-ledger-total>—</h3><small>Totals are grouped by currency below</small></article>
   </div>
-  <div class="ops-grid">
-    <article class="panel padded">
-      <div class="panel-title">
-        <div>
-          <h3>Demand and completion trend</h3>
-          <p>Daily consultations requested vs completed</p>
-        </div><span class="pill green-pill">Healthy</span>
-      </div>
-      <div class="bar-chart" id="demandChart"></div>
-    </article>
-    <article class="panel padded">
-      <div class="panel-title">
-        <div>
-          <h3>Regional performance</h3>
-          <p>Volume and completion rate</p>
-        </div>
-      </div>
-      <div class="rank-list" id="regionRank"></div>
-    </article>
-  </div>
-  <div class="ops-grid">
-    <article class="panel padded">
-      <div class="panel-title">
-        <div>
-          <h3>Service quality</h3>
-          <p>Operational performance against targets</p>
-        </div>
-      </div>
-      <div class="progress-list">
-        <div><span>ECG good-signal rate <b>96.8%</b></span><i><em style="width:96.8%"></em></i></div>
-        <div><span>Consultations accepted under 3 min <b>91%</b></span><i><em style="width:91%"></em></i></div>
-        <div><span>Reports delivered under 30 min <b>88%</b></span><i><em style="width:88%"></em></i></div>
-        <div><span>Payment success rate <b>97.4%</b></span><i><em style="width:97.4%"></em></i></div>
-      </div>
-    </article>
-    <article class="panel padded">
-      <div class="panel-title">
-        <div>
-          <h3>Management insights</h3>
-          <p>Actionable prototype intelligence</p>
-        </div>
-      </div>
-      <div class="insight-list">
-        <div><span class="metric-icon teal" data-icon="activity"></span>
-          <p><strong>Dar es Salaam evening demand is rising</strong><small>Add two cardiologists between 18:00â€“21:00.</small></p>
-        </div>
-        <div><span class="metric-icon amber" data-icon="clock"></span>
-          <p><strong>12 reports exceed turnaround target</strong><small>Mostly linked to priority consultations.</small></p>
-        </div>
-        <div><span class="metric-icon violet" data-icon="wallet"></span>
-          <p><strong>Mobile money drives 82% of collections</strong><small>M-Pesa has the highest success rate.</small></p>
-        </div>
-      </div>
-    </article>
-  </div>
+  <div class="ops-grid"><article class="panel padded"><div class="panel-title"><div><h3>Demand and completion trend</h3><p>Daily consultations requested vs completed</p></div></div><div class="bar-chart" id="demandChart"><div class="empty-state">Loading activity…</div></div></article><article class="panel padded"><div class="panel-title"><div><h3>Regional performance</h3><p>Consultation volume in selected period</p></div></div><div class="rank-list" id="regionRank"><div class="empty-state">Loading regions…</div></div></article></div>
+  <div class="ops-grid"><article class="panel padded"><div class="panel-title"><div><h3>Service quality</h3><p>Measured from available clinical records</p></div></div><div class="progress-list" data-quality-metrics><div class="empty-state">Loading quality metrics…</div></div></article><article class="panel padded"><div class="panel-title"><div><h3>Recorded activity</h3><p>Financial and clinical record totals for this period</p></div></div><div class="insight-list" data-analytics-insights><div class="empty-state">Loading recorded activity…</div></div></article></div>
+  <div class="footer-note"><span><i></i> Data from ENERSCI records</span><span data-analytics-generated>Last updated: —</span></div>
 </section>
+

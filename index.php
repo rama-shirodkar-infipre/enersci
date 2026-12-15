@@ -1,4 +1,4 @@
-<?php
+﻿<?php
 // Set the X-Frame-Options header to DENY (or SAMEORIGIN)
 header('X-Frame-Options: DENY');
 include(__DIR__ . "/config/config.php");
@@ -54,6 +54,57 @@ if ($isTemplateRoute && !isset($_SESSION['token'])) {
 }
 if ($isTemplateRoute) {
     $templateActivePage = basename(dirname($pagePath));
+    $sidebarPermissionData = null;
+    $sidebarPermissionLoadFailed = false;
+    $sidebarVisibleModules = [];
+    $sidebarPermissionContext = stream_context_create([
+        'http' => [
+            'method' => 'GET',
+            'header' => "Accept: application/json\r\nAuthorization: Bearer " . (string) $_SESSION['token'] . "\r\n",
+            'timeout' => 8,
+            'ignore_errors' => true,
+        ],
+    ]);
+    $sidebarPermissionResponse = @file_get_contents(rtrim($apiCallUrl, '/') . '/me/permissions', false, $sidebarPermissionContext);
+    if ($sidebarPermissionResponse === false) {
+        $sidebarPermissionLoadFailed = true;
+    } else {
+        $sidebarResponseStatus = $http_response_header[0] ?? '';
+        if (preg_match('/\s401\s/', $sidebarResponseStatus)) {
+            header('Location: ' . $siteUrl . 'sign-in');
+            exit();
+        }        $sidebarPermissionPayload = json_decode($sidebarPermissionResponse, true);
+        if (is_array($sidebarPermissionPayload['data'] ?? null)) {
+            $sidebarPermissionData = $sidebarPermissionPayload['data'];
+            $sidebarPermissions = $sidebarPermissionData['permissions'] ?? [];
+            $sidebarVisibleModules = array_values(array_filter($sidebarPermissionData['modules'] ?? [], static function (array $module) use ($sidebarPermissions): bool {
+                $permission = $sidebarPermissions[$module['key'] ?? ''] ?? [];
+                return !empty($module['is_active']) && !empty($module['is_navigation'])
+                    && !empty($module['page_key']) && !empty($permission['can_view']);
+            }));
+            $sidebarSeenPages = [];
+            $sidebarVisibleModules = array_values(array_filter($sidebarVisibleModules, static function (array $module) use (&$sidebarSeenPages): bool {
+                $pageKey = (string) $module['page_key'];
+                if (isset($sidebarSeenPages[$pageKey])) { return false; }
+                $sidebarSeenPages[$pageKey] = true;
+                return true;
+            }));
+            $sidebarRoleCodes = array_column($sidebarPermissionData['roles'] ?? [], 'code');
+            $sidebarCanRecoverPermissions = in_array('admin', $sidebarRoleCodes, true) || in_array('super_admin', $sidebarRoleCodes, true);
+            $sidebarIsPermissionRecoveryPage = in_array($templateActivePage, ['access-control', 'module-master'], true);
+            $sidebarActivePageAllowed = in_array($templateActivePage, array_column($sidebarVisibleModules, 'page_key'), true);
+            if (!$sidebarActivePageAllowed && !($sidebarCanRecoverPermissions && $sidebarIsPermissionRecoveryPage)) {
+                if (!empty($sidebarVisibleModules[0]['page_key'])) {
+                    header('Location: ' . $siteUrl . rawurlencode((string) $sidebarVisibleModules[0]['page_key']));
+                    exit();
+                }
+                http_response_code(403);
+                exit('No sidebar modules are assigned to this account. Contact an administrator.');
+            }
+        } else {
+            $sidebarPermissionLoadFailed = true;
+        }
+    }
     $templatePage = 'authenticated';
     include __DIR__ . '/includes/template-headerStyle.php';
     echo '<body class="template-authenticated" data-authenticated="true" data-active-page="' . htmlspecialchars($templateActivePage, ENT_QUOTES, 'UTF-8') . '">';
@@ -91,3 +142,6 @@ include $pagePath;
 ?>
 
 <?php include "includes/footer.php"; ?>
+
+
+
