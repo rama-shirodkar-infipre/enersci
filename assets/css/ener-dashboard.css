@@ -8662,3 +8662,25 @@ select.select2-hidden-accessible {
 #demandChart>div i,#demandChart>div em { display:block; width:min(12px,42%); min-height:2px; border-radius:3px 3px 0 0; background:#4f83ee; }
 #demandChart>div em { background:#24b6a5; }
 #demandChart>div span { position:absolute; bottom:-21px; font-size:8px; color:#8796a8; white-space:nowrap; }
+
+.assignment-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}.assignment-picker{min-width:0;padding:16px;background:#fff;border:1px solid var(--line);border-radius:12px}.assignment-picker h3{margin:0 0 10px;font-size:12px}.assignment-search{width:100%;height:38px;padding:0 11px;margin-bottom:10px;border:1px solid var(--line);border-radius:8px;font:inherit}.assignment-options{max-height:300px;overflow:auto;display:grid;gap:6px}.assignment-option{display:flex;align-items:center;gap:10px;padding:9px;border:1px solid #edf1f5;border-radius:8px;cursor:pointer}.assignment-option:hover{background:#f7faff}.assignment-option input{accent-color:var(--blue)}.assignment-option span{display:grid;gap:3px}.assignment-option strong{font-size:9px}.assignment-option small{font-size:7px;color:#8492a2}@media(max-width:700px){.assignment-grid{grid-template-columns:1fr}}
+.record-modal.assignment-modal .record-shell{width:min(1000px,100%);height:auto;max-height:min(760px,calc(100vh - 40px));}
+.record-modal.assignment-modal .record-content{padding:24px 28px 28px;background:#f5f8fc;}
+.record-modal.assignment-modal .record-head{padding:22px 28px 18px;}
+.record-modal.assignment-modal .record-foot{padding:15px 28px;}
+.assignment-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;align-items:start}
+.assignment-picker{min-width:0;padding:18px;background:#fff;border:1px solid #e1e8f0;border-radius:14px;box-shadow:0 3px 12px rgba(22,45,72,.04)}
+.assignment-picker h3{margin:0 0 12px;color:#1a2d42;font-size:15px;font-weight:700}
+.assignment-search{display:block!important;box-sizing:border-box!important;width:100%!important;height:42px!important;padding:0 13px!important;margin:0 0 12px!important;border:1px solid #d8e1ec!important;border-radius:9px!important;background:#fff!important;color:#1b2f45!important;font:inherit!important;font-size:13px!important;outline:none}
+.assignment-search:focus{border-color:#3680df!important;box-shadow:0 0 0 3px rgba(54,128,223,.12)}
+.assignment-options{max-height:300px;overflow:auto;display:grid;gap:8px;padding:1px}
+.assignment-option{box-sizing:border-box;display:flex!important;align-items:center;gap:11px;width:100%;min-height:48px;padding:10px 12px;border:1px solid #e7edf4;border-radius:9px;background:#fff;cursor:pointer;transition:background .15s,border-color .15s}
+.assignment-option:hover{background:#f7faff;border-color:#c9daf0}
+.assignment-option input{flex:0 0 auto;width:16px;height:16px;margin:0;accent-color:#3478dc}
+.assignment-option span{display:grid;gap:3px;min-width:0}
+.assignment-option strong{color:#24384e;font-size:13px;font-weight:600;line-height:1.3}
+.assignment-option small{color:#7b8b9e;font-size:11px}
+.assignment-modal #assignmentSaveError{margin-top:14px}
+@media(max-width:700px){.record-modal.assignment-modal{padding:10px}.record-modal.assignment-modal .record-shell{max-height:calc(100vh - 20px)}.record-modal.assignment-modal .record-content{padding:18px}.record-modal.assignment-modal .record-head,.record-modal.assignment-modal .record-foot{padding-left:18px;padding-right:18px}.assignment-grid{grid-template-columns:1fr;gap:12px}}
+
+.record-modal.assignment-modal .record-foot{justify-content:flex-end}.record-modal.assignment-modal .record-foot>span{display:none}

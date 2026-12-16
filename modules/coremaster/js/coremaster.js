@@ -298,6 +298,26 @@ jQuery(function ($) {
       ]
     },
     relationship_types: sortedMaster('Relationship types', 'Relationship type', 'relationship-types'),
+    service_tiers: {
+      label: 'Service tiers',
+      singular: 'Service tier',
+      resource: 'service-tiers',
+      fields: [
+        { key: 'code', label: 'Code', type: 'text', required: true, readOnlyOnEdit: true },
+        { key: 'name', label: 'Name', type: 'text', required: true },
+        { key: 'summary', label: 'Summary', type: 'text', required: false },
+        { key: 'sla_minutes', label: 'Response target (minutes)', type: 'number', required: false, min: 1 },
+        { key: 'consultation_duration_minutes', label: 'Consultation duration (minutes)', type: 'number', required: true, min: 5, max: 240 },
+        { key: 'specialty_ids', label: 'Linked specialties', type: 'select', multiple: true, required: true, rowArrayKey: 'specialties', lookup: { resource: 'specialties', valueKey: 'id', labelKey: 'name', emptyHint: 'Add at least one active specialty first.' } }
+      ],
+      columns: [
+        { key: 'code', label: 'Code' },
+        { key: 'name', label: 'Name' },
+        { key: 'consultation_duration_minutes', label: 'Duration (min)' },
+        { key: 'specialties', label: 'Linked specialties', rowArrayKey: 'specialties' },
+        { key: 'is_enabled', label: 'Status', type: 'boolean' }
+      ]
+    },
     service_modes: simpleMaster('Service modes', 'Service mode', 'service-modes'),
     share_data_categories: simpleMaster('Share data categories', 'Share data category', 'share-data-categories'),
     specialties: sortedMaster('Specialties', 'Specialty', 'specialties'),
@@ -330,6 +350,10 @@ jQuery(function ($) {
 
   function isActive(value) {
     return Number(value) === 1;
+  }
+
+  function isRowActive(row) {
+    return isActive(row && row.is_enabled !== undefined ? row.is_enabled : row && row.is_active);
   }
 
   function currentMaster() {
@@ -370,6 +394,9 @@ jQuery(function ($) {
     }
     if (col.rowObjectKey && row[col.rowObjectKey]) {
       return esc(row[col.rowObjectKey].name || row[col.rowObjectKey].code || '—');
+    }
+    if (col.rowArrayKey && Array.isArray(row[col.rowArrayKey])) {
+      return esc(row[col.rowArrayKey].map(function (item) { return item.name || item.code || ''; }).filter(Boolean).join(', ') || '—');
     }
     if (col.lookupResource && row[col.key] !== null && row[col.key] !== undefined && row[col.key] !== '') {
       var list = state.lookupCache[col.lookupResource] || [];
@@ -489,7 +516,7 @@ jQuery(function ($) {
     var active = 0;
     var inactive = 0;
     state.rows.forEach(function (row) {
-      if (isActive(row.is_active)) {
+      if (isRowActive(row)) {
         active += 1;
       } else {
         inactive += 1;
@@ -527,7 +554,7 @@ jQuery(function ($) {
     return state.rows.filter(function (row) {
       if (state.status !== 'all') {
         var wantActive = state.status === '1';
-        if (isActive(row.is_active) !== wantActive) {
+        if (isRowActive(row) !== wantActive) {
           return false;
         }
       }
@@ -557,7 +584,7 @@ jQuery(function ($) {
         return '<td>' + (idx === 0 ? '<strong>' + cellHtml + '</strong>' : cellHtml) + '</td>';
       }).join('');
 
-      var active = isActive(row.is_active);
+      var active = isRowActive(row);
       var statusPill = active
         ? '<span class="green-pill">Active</span>'
         : '<span class="red-pill">Inactive</span>';
@@ -593,6 +620,9 @@ jQuery(function ($) {
     }
     if (field.rowObjectKey && row[field.rowObjectKey]) {
       return row[field.rowObjectKey].id;
+    }
+    if (field.rowArrayKey && Array.isArray(row[field.rowArrayKey])) {
+      return row[field.rowArrayKey].map(function (item) { return item.id; });
     }
     return row[field.key] !== null && row[field.key] !== undefined ? row[field.key] : '';
   }
@@ -640,19 +670,21 @@ jQuery(function ($) {
       }
 
       if (field.type === 'select') {
-        var selectOptions = '<option value="">Select ' + esc(field.label.toLowerCase()) + '</option>';
+        var selectedValues = Array.isArray(value) ? value.map(String) : [String(value)];
+        var multipleAttr = field.multiple ? ' multiple' : '';
+        var selectOptions = field.multiple ? '' : '<option value="">Select ' + esc(field.label.toLowerCase()) + '</option>';
         if (field.lookup) {
           selectOptions = '<option value="">Loading...</option>';
         } else if (Array.isArray(field.options)) {
           selectOptions += field.options.map(function (opt) {
-            var sel = String(opt.value) === String(value) ? ' selected' : '';
+            var sel = selectedValues.indexOf(String(opt.value)) !== -1 ? ' selected' : '';
             return '<option value="' + esc(opt.value) + '"' + sel + '>' + esc(opt.label) + '</option>';
           }).join('');
         }
 
         return '<label for="' + esc(id) + '">' +
           '<span>' + esc(field.label) + reqMark + '</span>' +
-          '<select id="' + esc(id) + '" name="' + esc(field.key) + '"' + disabledAttr + '>' + selectOptions + '</select>' +
+          '<select id="' + esc(id) + '" name="' + esc(field.key) + '"' + multipleAttr + disabledAttr + '>' + selectOptions + '</select>' +
           '<small class="field-hint" id="hint_' + esc(field.key) + '"></small>' +
           '</label>';
       }
@@ -682,6 +714,7 @@ jQuery(function ($) {
           width: '100%',
           dropdownParent: $('#masterModal'),
           placeholder: 'Select ' + field.label.toLowerCase(),
+          multiple: Boolean(field.multiple),
           allowClear: !field.required
         });
       }
@@ -697,6 +730,7 @@ jQuery(function ($) {
       width: '100%',
       dropdownParent: $('#masterModal'),
       placeholder: 'Select ' + field.label.toLowerCase(),
+      multiple: Boolean(field.multiple),
       allowClear: !field.required
     };
 
@@ -710,11 +744,12 @@ jQuery(function ($) {
           initSelect2($select, select2Opts);
           return;
         }
-        var opts = '<option value="">Select ' + esc(field.label.toLowerCase()) + '</option>' +
+        var selectedValues = Array.isArray(selectedValue) ? selectedValue.map(String) : [String(selectedValue)];
+        var opts = (field.multiple ? '' : '<option value="">Select ' + esc(field.label.toLowerCase()) + '</option>') +
           rows.map(function (item) {
             var val = item[lookup.valueKey];
             var lbl = item[lookup.labelKey] || item.code || val;
-            var sel = String(val) === String(selectedValue) ? ' selected' : '';
+            var sel = selectedValues.indexOf(String(val)) !== -1 ? ' selected' : '';
             return '<option value="' + esc(val) + '"' + sel + '>' + esc(lbl) + '</option>';
           }).join('');
         $select.html(opts).prop('disabled', lockOnEdit);
@@ -754,6 +789,14 @@ jQuery(function ($) {
       var $el = $('#field_' + field.key);
       if (field.type === 'checkbox') {
         payload[field.key] = $el.is(':checked') ? 1 : 0;
+        return;
+      }
+      if (field.multiple) {
+        var selected = $el.val() || [];
+        if (field.required && selected.length === 0) {
+          missing.push(field.label);
+        }
+        payload[field.key] = selected.map(Number);
         return;
       }
       var raw = String($el.val() || '').trim();
@@ -821,7 +864,7 @@ jQuery(function ($) {
     var row = state.rows.find(function (item) {
       return Number(item.id) === Number(id);
     });
-    if (!row || !isActive(row.is_active)) {
+    if (!row || !isRowActive(row)) {
       return;
     }
     if (!window.confirm('Deactivate "' + (row.name || row.code) + '"?')) {

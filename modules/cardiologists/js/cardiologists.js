@@ -400,14 +400,84 @@ jQuery(function ($) {
 
     var credentials = Array.isArray(d.credentials) ? d.credentials : [];
     var nextPending = credentials.find(function (c) { return c.state === 'submitted'; });
+    var assignmentAction = '<button type="button" class="secondary-btn js-edit-clinician-assignments">Edit service tiers &amp; specialties</button>';
     if (status === 'pending' && nextPending) {
       $profileVerifyActions.html(
         '<button type="button" class="primary-small js-review-credential" data-credential-id="' + esc(nextPending.id) + '" data-decision="approved">Approve credential</button>' +
-        '<button type="button" class="secondary-btn js-review-credential" data-credential-id="' + esc(nextPending.id) + '" data-decision="rejected">Reject credential</button>'
+        '<button type="button" class="secondary-btn js-review-credential" data-credential-id="' + esc(nextPending.id) + '" data-decision="rejected">Reject credential</button>' + assignmentAction
       );
     } else {
-      $profileVerifyActions.html('');
+      $profileVerifyActions.html(assignmentAction);
     }
+  }
+
+  function assignmentChecklist(title, key, rows, selectedIds) {
+    var selected = (selectedIds || []).map(Number);
+    var options = rows.map(function (row) {
+      var id = Number(row.id);
+      var name = row.name || row.code || ('#' + id);
+      var sub = row.code && row.name ? '<small>' + esc(row.code) + '</small>' : '';
+      return '<label class="assignment-option" data-assignment-option data-search="' + esc((name + ' ' + (row.code || '')).toLowerCase()) + '">' +
+        '<input type="checkbox" name="' + esc(key) + '" value="' + esc(id) + '"' + (selected.indexOf(id) !== -1 ? ' checked' : '') + '>' +
+        '<span><strong>' + esc(name) + '</strong>' + sub + '</span></label>';
+    }).join('');
+    return '<section class="assignment-picker"><h3>' + esc(title) + '</h3>' +
+      '<input class="assignment-search" type="search" data-assignment-search="' + esc(key) + '" placeholder="Search ' + esc(title.toLowerCase()) + '">' +
+      '<div class="assignment-options" data-assignment-list="' + esc(key) + '">' + (options || '<p class="profile-note">No active options are available.</p>') + '</div></section>';
+  }
+
+  function openClinicianAssignments() {
+    var d = state.activeProfile;
+    if (!d) return;
+    var clinicianId = Number(d.clinician_id || d.id);
+    $recordEyebrow.text('CARDIOLOGIST ASSIGNMENTS');
+    $recordTitle.text('Service tiers & specialties');
+    $recordSubtitle.text(d.public_name || (d.account && d.account.name) || 'Cardiologist');
+    $recordContent.html('<p class="profile-note">Loading active tiers and specialties...</p>');
+    $('#recordActions').html('<button type="button" class="secondary-btn" id="recordCloseButton">Cancel</button>');
+    $recordModal.addClass('assignment-modal');
+    $recordModal.addClass('open').attr('aria-hidden', 'false');
+
+    apiRequest('GET', 'admin/clinicians/' + encodeURIComponent(clinicianId) + '/assignment-options')
+      .done(function (response) {
+      var catalogs = response && response.data ? response.data : {};
+      var tiers = Array.isArray(catalogs.service_tiers) ? catalogs.service_tiers : [];
+      var specialties = Array.isArray(catalogs.specialties) ? catalogs.specialties : [];
+      var tierIds = (Array.isArray(d.service_tiers) ? d.service_tiers : []).map(function (tier) { return tier.id; });
+      var specialtyIds = (Array.isArray(d.specialties) ? d.specialties : []).map(function (specialty) { return specialty.id; });
+      $recordContent.html('<p class="assignment-intro">Choose specialties and service tiers for this cardiologist. Each selected tier must have at least one matching specialty in Service Tier Master.</p>' +
+        '<div class="assignment-grid">' + assignmentChecklist('Specialties', 'specialty_ids', specialties, specialtyIds) + assignmentChecklist('Service tiers', 'service_tier_ids', tiers, tierIds) + '</div>' +
+        '<div class="login-error" id="assignmentSaveError" role="alert"></div>');
+      $('#recordActions').html('<button type="button" class="secondary-btn" id="recordCloseButton">Cancel</button><button type="button" class="primary-small" id="saveClinicianAssignments">Save assignments</button>');
+    }).fail(function (xhr) {
+      $recordContent.html('<div class="login-error show">' + esc(getErrorMessage(xhr)) + '</div>');
+    });
+  }
+
+  function saveClinicianAssignments() {
+    var d = state.activeProfile;
+    if (!d) return;
+    var specialtyIds = $('#recordContent input[name="specialty_ids"]:checked').map(function () { return Number(this.value); }).get();
+    var tierIds = $('#recordContent input[name="service_tier_ids"]:checked').map(function () { return Number(this.value); }).get();
+    var $button = $('#saveClinicianAssignments');
+    $button.prop('disabled', true).text('Saving...');
+    apiRequest('PUT', 'admin/clinicians/' + encodeURIComponent(d.clinician_id || d.id) + '/assignments', {
+      service_tier_ids: tierIds,
+      specialty_ids: specialtyIds
+    }).done(function () {
+      closeRecordModal();
+      fetchClinicianDetail(d.clinician_id || d.id).done(function (updated) {
+        if (updated) {
+          state.activeProfile = updated;
+          renderProfileHeader();
+          renderProfileTab();
+        }
+      });
+      if (window.showToast) window.showToast('Assignments saved', 'The cardiologist?s specialties and service tiers were updated.');
+    }).fail(function (xhr) {
+      $('#assignmentSaveError').text(getErrorMessage(xhr)).addClass('show');
+      $button.prop('disabled', false).text('Save assignments');
+    });
   }
 
   function renderProfileTab() {
@@ -418,10 +488,12 @@ jQuery(function ($) {
     var email = (d.account && d.account.email) || '—';
     var regionName = d.region && d.region.name ? d.region.name : '—';
     var specialties = Array.isArray(d.specialties) ? d.specialties : [];
+    var tiers = Array.isArray(d.service_tiers) ? d.service_tiers : [];
     var languages = Array.isArray(d.languages) ? d.languages : [];
     var credentials = Array.isArray(d.credentials) ? d.credentials : [];
 
     var specialtyNames = specialties.length ? specialties.map(function (s) { return s.name; }).join(', ') : '—';
+    var tierNames = tiers.length ? tiers.map(function (tier) { return tier.name; }).join(', ') : 'None assigned';
     var languageNames = languages.length ? languages.map(function (l) { return l.name; }).join(', ') : '—';
     var primaryCred = credentials[0] || null;
     var licenceNo = primaryCred ? primaryCred.registration_number : '—';
@@ -438,6 +510,7 @@ jQuery(function ($) {
           ['FULL NAME', esc(displayName)],
           ['MEDICAL LICENCE', esc(licenceNo)],
           ['SPECIALTY', esc(specialtyNames)],
+          ['SERVICE TIERS', esc(tierNames)],
           ['REGION', esc(regionName)],
           ['EMAIL', esc(email)],
           ['PHONE', esc((d.account && d.account.phone) || '—')],
@@ -766,7 +839,7 @@ jQuery(function ($) {
 
   function closeRecordModal() {
     revokeActiveBlob();
-    $recordModal.removeClass('open').attr('aria-hidden', 'true');
+    $recordModal.removeClass('open assignment-modal').attr('aria-hidden', 'true');
   }
 
   function openHistoryModal(clinicianId) {
@@ -1004,6 +1077,16 @@ jQuery(function ($) {
 
     $profileModal.on('click', '.js-review-credential', function () {
       reviewCredential($(this).data('credential-id'), $(this).data('decision'));
+    });
+
+    $profileVerifyActions.on('click', '.js-edit-clinician-assignments', openClinicianAssignments);
+    $('#recordActions').on('click', '#saveClinicianAssignments', saveClinicianAssignments);
+    $recordContent.on('input', '[data-assignment-search]', function () {
+      var key = $(this).data('assignment-search');
+      var query = String($(this).val() || '').trim().toLowerCase();
+      $('#recordContent [data-assignment-list="' + key + '"] [data-assignment-option]').each(function () {
+        $(this).toggle(!query || String($(this).data('search') || '').indexOf(query) !== -1);
+      });
     });
 
     $profileContent.on('click', '.js-view-credential', function () {
