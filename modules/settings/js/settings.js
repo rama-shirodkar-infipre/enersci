@@ -6,7 +6,7 @@
   var $ = function (selector) { return page.querySelector(selector); };
   var $$ = function (selector) { return Array.prototype.slice.call(page.querySelectorAll(selector)); };
   var safe = function (value) { return String(value === null || value === undefined ? '' : value).replace(/[&<>"']/g, function (ch) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]; }); };
-  var state = { audit: [], integrations: [], policies: [], locales: [], coverage: [], translationEntries: [], translationLocale: null, platformConfiguration: null, enforcement: null, modalSave: null, modalTest: null, modalSubmitLabel: 'Save' };
+  var state = { audit: [], integrations: [], policies: [], locales: [], coverage: [], translationEntries: [], translationLocale: null, translationRows: [], translationByLocale: {}, moduleCatalog: [], platformConfiguration: null, enforcement: null, modalSave: null, modalTest: null, modalSubmitLabel: 'Save' };
   var actionModal = document.querySelector('#settingsActionModal');
   var actionForm = document.querySelector('#settingsActionForm');
   var actionTitle = document.querySelector('#settingsActionTitle');
@@ -299,7 +299,7 @@
     var cards = $$('.language-summary article strong');
     if (cards[0]) cards[0].textContent = String(rows.filter(function (row) { return row.is_active !== false; }).length);
     var defaultCode = state.platformConfiguration && state.platformConfiguration.default_locale_code;
-    var primary = rows.filter(function (row) { return row.code === defaultCode; })[0] || rows.filter(function (row) { return row.code === 'sw'; })[0];
+    var primary = rows.filter(function (row) { return row.code === defaultCode; })[0] || rows.filter(function (row) { return row.code === 'en'; })[0];
     if (cards[1]) cards[1].textContent = primary ? (primary.name || primary.code) : '—';
     var coverage = state.coverage.filter(function (item) { return rows.some(function (locale) { return Number(locale.id) === Number(item.locale_id); }); });
     if (cards[2]) cards[2].textContent = coverage.length ? (coverage.reduce(function (total, item) { return total + Number(item.coverage_percent || 0); }, 0) / coverage.length).toFixed(1) + '%' : '0%';
@@ -313,10 +313,10 @@
     if (!rows.length) { host.innerHTML = '<p>No locales are registered in the API.</p>'; return; }
     host.innerHTML = rows.map(function (locale, index) {
       var defaultCode = state.platformConfiguration && state.platformConfiguration.default_locale_code;
-      var isDefault = locale.code === (defaultCode || 'sw');
+      var isDefault = locale.code === (defaultCode || 'en');
       var localeCoverage = state.coverage.filter(function (item) { return Number(item.locale_id) === Number(locale.id); })[0];
       var percent = localeCoverage ? Number(localeCoverage.coverage_percent || 0) : 0;
-      return '<article class="language-row"><div class="language-flag">' + safe(String(locale.code || '').toUpperCase()) + '</div><div><strong>' + safe(locale.name || locale.code) + '</strong><small>' + safe(locale.code) + (locale.fallback_code ? ' • Fallback: ' + safe(locale.fallback_code) : '') + '</small></div><span class="pill ' + (locale.is_active === false ? 'blue-pill' : 'green-pill') + '">' + safe(locale.is_active === false ? 'Inactive' : (isDefault ? 'Primary' : 'Active')) + '</span><div class="language-coverage"><b>' + percent.toFixed(1) + '%</b><span><i style="width:' + percent + '%"></i></span><small>Translation coverage</small></div><button type="button" class="secondary-btn" data-locale-preview="' + index + '">Preview</button><button type="button" class="secondary-btn" data-locale-translation="' + index + '">Edit translations</button>' + (isDefault ? '<button type="button" class="primary-small" disabled>Default</button>' : '<button type="button" class="primary-small" data-locale-default="' + index + '">Set default</button>') + '</article>';
+      return '<article class="language-row"><div class="language-flag">' + safe(String(locale.code || '').toUpperCase()) + '</div><div><strong>' + safe(locale.name || locale.code) + '</strong><small>' + safe(locale.code) + (locale.fallback_code ? ' • Fallback: ' + safe(locale.fallback_code) : '') + '</small></div><span class="pill ' + (locale.is_active === false ? 'blue-pill' : 'green-pill') + '">' + safe(locale.is_active === false ? 'Inactive' : (isDefault ? 'Primary' : 'Active')) + '</span><div class="language-coverage"><b>' + percent.toFixed(1) + '%</b><span><i style="width:' + percent + '%"></i></span><small>Translation coverage</small></div><button type="button" class="secondary-btn" data-locale-preview="' + index + '">Preview</button><button type="button" class="secondary-btn" data-locale-translation="' + index + '">Open translation grid</button>' + (isDefault ? '<button type="button" class="primary-small" disabled>Default</button>' : '<button type="button" class="primary-small" data-locale-default="' + index + '">Set default</button>') + '</article>';
     }).join('');
   }
 
@@ -327,8 +327,219 @@
       apiRequest('GET', 'admin/translations/coverage').done(function (response) {
         state.coverage = response && Array.isArray(response.data) ? response.data : [];
         renderLocales(rows);
-      }).fail(function () { state.coverage = []; renderLocales(rows); });
+        apiRequest('GET', 'admin/modules').done(function (moduleResponse) {
+          state.moduleCatalog = moduleResponse && Array.isArray(moduleResponse.data) ? moduleResponse.data : [];
+          loadTranslationGrid();
+        }).fail(function () { state.moduleCatalog = []; loadTranslationGrid(); });
+      }).fail(function () { state.coverage = []; renderLocales(rows); loadTranslationGrid(); });
     }, function (xhr) { $('#languageRegister').innerHTML = '<p>' + safe(errorMessage(xhr)) + '</p>'; });
+  }
+
+  function activeTranslationLocales() {
+    return state.locales.filter(function (locale) {
+      return locale.is_active === undefined || locale.is_active === true || Number(locale.is_active) === 1;
+    });
+  }
+
+  function loadTranslationGrid() {
+    var host = $('#translationGrid');
+    if (!host) return;
+    var locales = activeTranslationLocales();
+    if (!locales.length) { host.innerHTML = '<p>No active languages are available.</p>'; return; }
+    host.innerHTML = '<p>Loading module translations...</p>';
+    Promise.all(locales.map(function (locale) {
+      return new Promise(function (resolve, reject) {
+        loadPages('admin/translations', { locale_id: locale.id }, resolve, reject);
+      }).then(function (entries) { return { locale: locale, entries: latestTranslations(entries.filter(function (entry) { return entry.state !== 'superseded'; })) }; });
+    })).then(function (results) {
+      var grouped = {};
+      state.translationByLocale = {};
+      results.forEach(function (result) {
+        state.translationByLocale[result.locale.code] = {};
+        result.entries.forEach(function (entry) {
+          var id = entry.namespace + '|' + entry.translation_key;
+          if (!grouped[id]) grouped[id] = { id: id, application: entry.application || 'admin_web', namespace: entry.namespace, module: entry.module || 'common', key: entry.translation_key, source: entry.source_value || '', values: {}, states: {} };
+          grouped[id].values[result.locale.code] = entry.value || '';
+          grouped[id].states[result.locale.code] = entry.state;
+          state.translationByLocale[result.locale.code][id] = entry;
+          if (!grouped[id].source && entry.source_value) grouped[id].source = entry.source_value;
+        });
+      });
+      state.translationRows = Object.keys(grouped).map(function (id) { return grouped[id]; });
+      populateTranslationModules();
+      renderTranslationGrid();
+    }).catch(function (xhr) {
+      host.innerHTML = '<p>' + safe(errorMessage(xhr)) + '</p>';
+    });
+  }
+
+  function populateTranslationModules() {
+    var select = $('#translationModuleFilter');
+    if (!select) return;
+    var current = select.value;
+    var moduleNames = new Map();
+    state.moduleCatalog.forEach(function (module) { moduleNames.set(module.key, module.display_name || module.key); });
+    state.translationRows.forEach(function (row) { if (!moduleNames.has(row.module)) moduleNames.set(row.module, row.module); });
+    var modules = Array.from(moduleNames.entries()).sort(function (a, b) { return a[1].localeCompare(b[1]); });
+    select.innerHTML = '<option value="">All modules</option>' + modules.map(function (module) { return '<option value="' + safe(module[0]) + '">' + safe(module[1]) + ' (' + safe(module[0]) + ')</option>'; }).join('');
+    select.value = moduleNames.has(current) ? current : '';
+  }
+
+  function renderTranslationGrid() {
+    var host = $('#translationGrid');
+    if (!host) return;
+    var locales = activeTranslationLocales();
+    var query = ($('#translationGridSearch').value || '').toLowerCase().trim();
+    var moduleFilter = $('#translationModuleFilter').value;
+    var rows = state.translationRows.filter(function (row) {
+      var searchable = [row.module, row.key, row.source].concat(locales.map(function (locale) { return row.values[locale.code] || ''; })).join(' ').toLowerCase();
+      return (!moduleFilter || row.module === moduleFilter) && (!query || searchable.indexOf(query) !== -1);
+    });
+    var heading = '<thead><tr><th>Module</th><th>Field / menu key</th>' + locales.map(function (locale) { return '<th>' + safe(locale.name || locale.code) + ' <small>' + safe(locale.code.toUpperCase()) + '</small></th>'; }).join('') + '<th></th></tr></thead>';
+    var body = rows.map(function (row) {
+      return '<tr data-translation-row="' + safe(row.id) + '"><td><input class="translation-module-cell" value="' + safe(row.module) + '" aria-label="Module"></td><td><input class="translation-key-cell" value="' + safe(row.key) + '" aria-label="Field or menu key" placeholder="e.g. welcome_title"></td>' + locales.map(function (locale) {
+        var value = locale.code === 'en' ? (row.values.en || row.source) : (row.values[locale.code] || '');
+        return '<td><textarea class="translation-value-cell" data-locale="' + safe(locale.code) + '" data-original="' + safe(value) + '" aria-label="' + safe(locale.name || locale.code) + ' translation" placeholder="' + (locale.code === 'en' ? 'English text' : 'Add ' + safe(locale.name || locale.code)) + '">' + safe(value) + '</textarea></td>';
+      }).join('') + '<td><button type="button" class="translation-remove-row" aria-label="Remove row" title="Remove unsaved row" ' + (row.isNew ? '' : 'disabled') + '>x</button></td></tr>';
+    }).join('');
+    host.innerHTML = '<table class="translation-grid-table">' + heading + '<tbody>' + (body || '<tr><td colspan="' + (locales.length + 3) + '">No translation fields match. Add a row to create a new field.</td></tr>') + '</tbody></table>';
+    $('#translationGridStatus').textContent = rows.length + ' field(s) | ' + locales.length + ' active language(s)';
+  }
+
+  function addTranslationGridRow() {
+    var locales = activeTranslationLocales();
+    var row = { id: 'new-' + Date.now(), application: 'admin_web', namespace: 'admin_web.dashboard', module: $('#translationModuleFilter').value || 'dashboard', key: '', source: '', values: {}, states: {}, isNew: true };
+    locales.forEach(function (locale) { row.values[locale.code] = ''; });
+    state.translationRows.unshift(row);
+    populateTranslationModules();
+    renderTranslationGrid();
+    var element = document.querySelector('[data-translation-row="' + row.id + '"] .translation-module-cell');
+    if (element) element.focus();
+  }
+
+  function scanAllModuleTranslations() {
+    var targetsByKey = new Map();
+    Array.from(document.querySelectorAll('#nav a.nav-item[href]')).forEach(function (link) {
+      targetsByKey.set(link.dataset.page || link.href, { pageKey: link.dataset.page || 'common', href: link.href });
+    });
+    state.moduleCatalog.filter(function (module) { return module.is_active !== false && module.page_key; }).forEach(function (module) {
+      if (!targetsByKey.has(module.page_key)) {
+        var base = window.siteUrl || (location.origin + '/');
+        targetsByKey.set(module.page_key, { pageKey: module.key || module.page_key, href: base + encodeURIComponent(module.page_key) });
+      }
+    });
+    var targets = Array.from(targetsByKey.values());
+    if (!targets.length) return notify('Translation scan', 'No registered module pages were found.');
+    var known = new Set();
+    try { JSON.parse(localStorage.getItem('enersciTranslationSources') || '[]').forEach(function (item) { known.add(item.id); }); } catch (ignore) { /* start with an empty discovery cache */ }
+    var found = [];
+    var errors = 0;
+    var scanLink = function (link) {
+      return fetch(link.href, { credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' } }).then(function (response) {
+        if (!response.ok) throw new Error('Page could not be read');
+        return response.text();
+      }).then(function (html) {
+        var parsed = new DOMParser().parseFromString(html, 'text/html');
+        var content = parsed.querySelector('.page.active') || parsed.querySelector('.page') || parsed.querySelector('main');
+        if (!content) return;
+        var module = String(link.pageKey || 'common').replace(/[^A-Za-z0-9_.-]/g, '_').toLowerCase();
+        content.querySelectorAll('label,.form-label,.control-label,.field-label,button,.filter-btn,th,option,h1,h2,h3,h4,h5,h6,legend,[role="tab"],.tab-btn,.page-head p,.panel-title p,[placeholder],[aria-label],[title],[alt]').forEach(function (element) {
+          if (element.closest('tbody,[data-no-i18n],script,style')) return;
+          var sourceValues = [];
+          var text = String(element.textContent || '').replace(/\s+/g, ' ').trim();
+          if (text) sourceValues.push(text);
+          ['placeholder', 'aria-label', 'title', 'alt'].forEach(function (attribute) { if (element.hasAttribute(attribute)) sourceValues.push(element.getAttribute(attribute)); });
+          sourceValues.forEach(function (source) {
+            source = String(source || '').trim();
+            if (source.length < 2 || source.length > 500 || /^([0-9.,%+-]+)$/.test(source)) return;
+            var id = module + '|' + source;
+            if (known.has(id)) return;
+            known.add(id);
+            found.push({ id: id, module: module, source: source });
+          });
+        });
+      }).catch(function () { errors += 1; });
+    };
+    var button = $('#scanAllModulesTranslations');
+    button.disabled = true;
+    $('#translationGridStatus').textContent = 'Scanning ' + targets.length + ' registered modules...';
+    Promise.all(targets.map(scanLink)).then(function () {
+      var previous = [];
+      try { previous = JSON.parse(localStorage.getItem('enersciTranslationSources') || '[]'); } catch (ignore) { previous = []; }
+      var merged = previous.concat(found);
+      try { localStorage.setItem('enersciTranslationSources', JSON.stringify(merged.slice(-5000))); } catch (ignore) { /* the scan remains available for this page */ }
+      $('#translationGridStatus').textContent = found.length + ' new interface label(s) found across ' + (targets.length - errors) + ' module page(s).';
+      notify('Module scan complete', found.length + ' new UI label(s) found.' + (errors ? ' ' + errors + ' page(s) could not be read.' : ' Select Import scanned labels to edit them.'));
+    }).finally(function () { button.disabled = false; });
+  }
+
+  function importScannedTranslations() {
+    var discoveries = [];
+    try { discoveries = JSON.parse(localStorage.getItem('enersciTranslationSources') || '[]'); } catch (ignore) { discoveries = []; }
+    var existing = new Set(state.translationRows.map(function (row) { return row.namespace + '|' + row.key; }));
+    var locales = activeTranslationLocales();
+    var imported = 0;
+    discoveries.forEach(function (item) {
+      var key = String(item.source || '').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 160) || 'label';
+      var namespace = 'admin_web.' + (item.module || 'common');
+      if (existing.has(namespace + '|' + key)) return;
+      var values = {};
+      locales.forEach(function (locale) { values[locale.code] = locale.code === 'en' ? item.source : ''; });
+      state.translationRows.unshift({
+        id: 'scanned-' + item.id, application: 'admin_web', namespace: namespace,
+        module: item.module || 'common', key: key, source: item.source, values: values, states: {}, isNew: true
+      });
+      existing.add(namespace + '|' + key);
+      imported += 1;
+    });
+    populateTranslationModules();
+    renderTranslationGrid();
+    notify('Scanned interface labels', imported ? imported + ' new label(s) added. Fill the language columns and save.' : 'No new labels found. Visit more modules or add text manually.');
+  }
+
+  function saveTranslationGrid() {
+    var locales = activeTranslationLocales();
+    var dirty = [];
+    document.querySelectorAll('#translationGrid [data-translation-row]').forEach(function (tr) {
+      var id = tr.dataset.translationRow;
+      var row = state.translationRows.filter(function (item) { return item.id === id; })[0];
+      if (!row) return;
+      var module = tr.querySelector('.translation-module-cell').value.trim();
+      var key = tr.querySelector('.translation-key-cell').value.trim();
+      var values = {};
+      var changed = !!row.isNew || module !== row.module || key !== row.key;
+      tr.querySelectorAll('.translation-value-cell').forEach(function (field) {
+        values[field.dataset.locale] = field.value.trim();
+        if (field.value.trim() !== (field.dataset.original || '')) changed = true;
+      });
+      if (changed) dirty.push({ row: row, module: module, key: key, values: values });
+    });
+    if (!dirty.length) return notify('Translations', 'There are no unsaved translation changes.');
+    if (dirty.some(function (item) { return !item.module || !item.key || !item.values.en; })) return notify('Required fields', 'Every row needs a module, field key, and English text.');
+    var button = $('#saveTranslationGrid');
+    button.disabled = true;
+    $('#translationGridStatus').textContent = 'Saving and publishing translations...';
+    var tasks = [];
+    dirty.forEach(function (item) {
+      var source = item.values.en;
+      locales.forEach(function (locale) {
+        var value = item.values[locale.code];
+        if (!value) return;
+        tasks.push(function () {
+          return apiRequest('POST', 'admin/translations', {
+            application: item.row.application || 'admin_web', module: item.module, translation_key: item.key,
+            source_value: source, locale_id: locale.id, value: value, publish: true
+          });
+        });
+      });
+    });
+    tasks.reduce(function (promise, task) { return promise.then(task); }, Promise.resolve()).then(function () {
+      notify('Translations published', dirty.length + ' field(s) saved across the active languages.');
+      loadLocales();
+    }).catch(function (xhr) {
+      notify('Translation save failed', errorMessage(xhr));
+      $('#translationGridStatus').textContent = 'Some changes may not have saved. Review the grid and save again.';
+    }).finally(function () { button.disabled = false; });
   }
 
   function latestTranslations(rows) {
@@ -462,6 +673,21 @@
     loadLocales();
   }
 
+  $('#translationGridSearch').addEventListener('input', renderTranslationGrid);
+  $('#translationModuleFilter').addEventListener('change', renderTranslationGrid);
+  $('#addTranslationRow').addEventListener('click', addTranslationGridRow);
+  $('#scanAllModulesTranslations').addEventListener('click', scanAllModuleTranslations);
+  $('#importScannedTranslations').addEventListener('click', importScannedTranslations);
+  $('#saveTranslationGrid').addEventListener('click', saveTranslationGrid);
+  $('#translationGrid').addEventListener('click', function (event) {
+    var remove = event.target.closest('.translation-remove-row');
+    if (!remove || remove.disabled) return;
+    var row = remove.closest('[data-translation-row]');
+    state.translationRows = state.translationRows.filter(function (item) { return item.id !== row.dataset.translationRow; });
+    populateTranslationModules();
+    renderTranslationGrid();
+  });
+
   page.addEventListener('click', function (event) {
     var tab = event.target.closest('#settingsTabs [data-panel]');
     if (tab) {
@@ -516,8 +742,8 @@
     if (localeEdit) { openLocaleEditor(state.locales[Number(localeEdit.dataset.localeEdit)]); return; }
     var translationButton = event.target.closest('[data-locale-translation]');
     if (translationButton) {
-      var translationLocale = state.locales[Number(translationButton.dataset.localeTranslation)];
-      if (translationLocale) openTranslationWorkspace(translationLocale);
+      document.querySelector('#translationGridTitle').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      document.querySelector('#translationGridSearch').focus({ preventScroll: true });
       return;
     }
     var localeDefault = event.target.closest('[data-locale-default]');

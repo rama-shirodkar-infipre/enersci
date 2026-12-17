@@ -4,6 +4,7 @@ header('X-Frame-Options: DENY');
 include(__DIR__ . "/config/config.php");
 include(__DIR__ . "/config/phpfunction.php");
 include(__DIR__ . '/config/route.php');
+$publicLanguageControl = '<label class="public-language-control" data-no-i18n><span>Language</span><select id="platformLanguageSelector" aria-label="Language"><option value="en">EN · English</option><option value="sv">SV · Svenska</option></select></label><style>.public-language-control{position:fixed;z-index:20;top:18px;right:22px;display:flex;align-items:center;gap:8px;padding:8px 12px;background:#fff;border:1px solid #dbe4ef;border-radius:10px;color:#526780;font:600 12px Arial,sans-serif;box-shadow:0 5px 18px #17314a12}.public-language-control select{border:0;background:transparent;color:#18324e;font:inherit;cursor:pointer}</style>';
 
 
 // logout 
@@ -26,6 +27,7 @@ if ($pagePath === 'modules/static/sign-in.php') {
     $templatePage = 'sign-in';
     include __DIR__ . '/includes/template-headerStyle.php';
     echo '<body class="template-login">';
+    echo $publicLanguageControl;
     include __DIR__ . '/modules/static/sign-in.php';
     include __DIR__ . '/includes/template-footer.php';
     exit();
@@ -37,6 +39,7 @@ if (in_array($pageType, ['forgot-password', 'change-password'], true)) {
     $templatePage = 'sign-in';
     include __DIR__ . '/includes/template-headerStyle.php';
     echo '<body class="template-login">';
+    echo $publicLanguageControl;
     include __DIR__ . '/' . $pagePath;
     include __DIR__ . '/includes/template-footer.php';
     exit();

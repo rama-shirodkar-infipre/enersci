@@ -7,7 +7,8 @@
   const safe = (value) => String(value ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
   const notify = (message) => window.showToast ? window.showToast('ENERSCI demo', message) : window.alert(message);
   var templateState = { rows: [], groups: [], locales: [], activeGroup: null, saving: false };
-  var communicationState = { patients: null, clinicians: null, regions: null, templates: [], sending: false };
+  var notificationRuleState = { rows: [], saving: false };
+  var communicationState = { patients: null, clinicians: null, regions: null, templates: [], sending: false, channelAvailability: { in_app: true, email: true, push: false, sms: false, whatsapp: false } };
   var templateModal = document.querySelector('#notificationTemplateModal');
   var templateBody = document.querySelector('#notificationTemplateBody');
   var communicationModal = document.querySelector('#sendCommunicationModal');
@@ -68,7 +69,7 @@
     if (!communicationModal || !communicationBody) return;
     communicationBody.innerHTML = '<div class="form-grid">' +
       '<label>Audience<select id="communicationAudience"><option value="selected_patient">Selected patient</option><option value="selected_cardiologist">Selected cardiologist</option><option value="regional_group">Regional group</option><option value="all_platform_users">All platform users</option></select></label>' +
-      '<label>Channel<select id="communicationChannel"><option value="push">Push notification</option><option value="sms">SMS</option><option value="email">Email</option><option value="whatsapp">WhatsApp</option></select></label>' +
+      '<label>Channel<select id="communicationChannel"><option value="push"' + (communicationState.channelAvailability.push ? '' : ' disabled') + '>Push notification' + (communicationState.channelAvailability.push ? '' : ' (FCM not configured)') + '</option><option value="sms" disabled>SMS (provider not configured)</option><option value="email">Email</option><option value="whatsapp" disabled>WhatsApp (provider not configured)</option></select></label>' +
       '<div class="span-2" id="communicationAudienceTarget"></div>' +
       '<label class="span-2">Template<select id="communicationTemplate"><option value="">Custom message</option></select></label>' +
       '<label class="span-2">Subject<input id="communicationSubject" type="text" placeholder="Message subject"></label>' +
@@ -166,6 +167,7 @@
         values[1].textContent = Number(summary.delivery_rate || 0).toFixed(1) + '%';
         values[2].textContent = Number(summary.action_rate || 0).toFixed(1) + '%';
         values[3].textContent = Number(summary.failed || 0).toLocaleString();
+        renderProviderAvailability(summary.channels || {});
       })
       .fail(function () {
         values[0].textContent = '0';
@@ -173,6 +175,77 @@
         values[2].textContent = '0.0%';
         values[3].textContent = '0';
       });
+  }
+
+  function renderProviderAvailability(channels) {
+    var node = page.querySelector('#notificationProviderStatus');
+    if (!node) return;
+    communicationState.channelAvailability = Object.keys(channels).reduce(function (result, key) { result[key] = !!(channels[key] && channels[key].available); return result; }, { in_app: true, email: true, push: false, sms: false, whatsapp: false });
+    var channelSelect = communicationBody && communicationBody.querySelector('#communicationChannel');
+    if (channelSelect) [...channelSelect.options].forEach(function (option) { option.disabled = !communicationState.channelAvailability[option.value]; });
+    node.innerHTML = ['in_app', 'email', 'push', 'sms', 'whatsapp'].map(function (key) {
+      var item = channels[key] || { available: key === 'in_app' };
+      var label = key === 'in_app' ? 'In-app' : key.toUpperCase();
+      return '<span class="notification-provider ' + (item.available ? 'available' : 'unavailable') + '">' + safe(label) + ': ' + (item.available ? 'Available' : 'Unavailable') + (item.reason ? ' ? ' + safe(item.reason) : '') + '</span>';
+    }).join('');
+  }
+
+  function loadNotificationRules() {
+    var body = page.querySelector('#notificationRuleRows');
+    if (!body) return;
+    body.innerHTML = '<tr><td colspan="5">Loading notification settings...</td></tr>';
+    templateRequest('GET', 'admin/notification-event-settings').done(function (response) {
+      notificationRuleState.rows = response && Array.isArray(response.data) ? response.data : [];
+      renderNotificationRules();
+    }).fail(function (xhr) {
+      body.innerHTML = '<tr><td colspan="5">' + safe(templateError(xhr)) + '</td></tr>';
+    });
+  }
+
+  function renderNotificationRules() {
+    var body = page.querySelector('#notificationRuleRows');
+    if (!body) return;
+    if (!notificationRuleState.rows.length) {
+      body.innerHTML = '<tr><td colspan="5">No workflow notification rules are configured.</td></tr>';
+      return;
+    }
+    body.innerHTML = notificationRuleState.rows.map(function (rule) {
+      var available = Array.isArray(rule.available_channels) ? rule.available_channels : [];
+      var selected = Array.isArray(rule.channels) ? rule.channels : [];
+      var channels = ['in_app', 'email', 'push', 'sms', 'whatsapp'].map(function (channel) {
+        var supported = available.indexOf(channel) !== -1;
+        var checked = selected.indexOf(channel) !== -1 ? ' checked' : '';
+        var label = channel === 'in_app' ? 'In-app' : channel.toUpperCase();
+        return '<label class="notification-channel-option' + (supported ? '' : ' unavailable') + '"' + (supported ? '' : ' title="Channel is not configured for this event"') + '><input type="checkbox" data-event-channel="' + safe(channel) + '"' + checked + (supported ? '' : ' disabled') + '> ' + safe(label) + '</label>';
+      }).join('');
+      return '<tr data-notification-rule="' + safe(rule.event_key) + '"><td><strong>' + safe(rule.module_name) + '</strong></td>' +
+        '<td><strong>' + safe(rule.event_name) + '</strong><small>' + safe(rule.event_key) + (rule.provider_note ? '<br>' + safe(rule.provider_note) : '') + '</small></td>' +
+        '<td>' + safe(rule.recipient_rule) + '</td><td><div class="notification-channel-options">' + channels + '</div></td>' +
+        '<td><label class="notification-enabled"><input type="checkbox" data-event-enabled' + (rule.enabled ? ' checked' : '') + (rule.dispatch_configured ? '' : ' disabled') + '> Enabled</label></td></tr>';
+    }).join('');
+  }
+
+  function saveNotificationRules() {
+    if (notificationRuleState.saving) return;
+    var button = page.querySelector('#saveNotificationRules');
+    var rules = $$('#notificationRuleRows tr[data-notification-rule]').map(function (row) {
+      return {
+        event_key: row.dataset.notificationRule,
+        enabled: row.querySelector('[data-event-enabled]').checked,
+        channels: [...row.querySelectorAll('[data-event-channel]:checked')].map(function (input) { return input.dataset.eventChannel; })
+      };
+    });
+    notificationRuleState.saving = true;
+    if (button) { button.disabled = true; button.textContent = 'Saving...'; }
+    templateRequest('PUT', 'admin/notification-event-settings', { rules: rules }).done(function () {
+      if (window.showToast) window.showToast('Notification settings', 'Workflow channel settings saved.');
+      loadNotificationRules();
+    }).fail(function (xhr) {
+      if (window.showToast) window.showToast('Notification settings', templateError(xhr));
+    }).always(function () {
+      notificationRuleState.saving = false;
+      if (button) { button.disabled = false; button.textContent = 'Save settings'; }
+    });
   }
 
   function deliveryTime(value) {
@@ -646,6 +719,7 @@
   document.querySelector('#manageMessageTemplates')?.addEventListener('click', function () {
     openNewTemplateModal();
   });
+  document.querySelector('#saveNotificationRules')?.addEventListener('click', saveNotificationRules);
   page.addEventListener('click', function (event) {
     var edit = event.target.closest('[data-template-edit]');
     if (edit) {
@@ -690,6 +764,7 @@
     loadTemplatePage(1, []);
     loadCommunicationSummary();
     loadDeliveryActivity();
+    loadNotificationRules();
   }
   else {
     var summaryValues = page.querySelectorAll('.compact-metrics .metric-card h3');

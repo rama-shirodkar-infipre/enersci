@@ -64,6 +64,11 @@
       <div class="modal-body">
         <div class="login-error" id="modalError" role="alert"></div>
         <div class="form-grid" id="modalFields"></div>
+        <section class="profile-card" id="recordTranslationPanel" hidden style="margin-top:18px">
+          <h3>English and Swedish content</h3>
+          <p class="profile-note">Add Swedish text for this record. English continues to use the main record value unless an English override is entered.</p>
+          <div class="form-grid" id="recordTranslationFields"></div>
+        </section>
       </div>
       <div class="modal-foot">
         <button type="button" class="secondary-btn" id="cancelModalBtn">Cancel</button>

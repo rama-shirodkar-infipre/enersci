@@ -4,6 +4,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <?php $templateJsFile = !empty($pageJsPath) ? __DIR__ . '/../' . $pageJsPath : null; $templateJsVersion = $templateJsFile && is_file($templateJsFile) ? filemtime($templateJsFile) : time(); ?>
 <script src="<?php echo htmlspecialchars($siteUrl . $pageJsPath . '?v=' . $templateJsVersion, ENT_QUOTES, 'UTF-8'); ?>"></script>
+<script src="<?php echo htmlspecialchars($siteUrl . 'assets/js/platform-i18n.js?v=' . filemtime(__DIR__ . '/../assets/js/platform-i18n.js'), ENT_QUOTES, 'UTF-8'); ?>"></script>
 </body>
 </html>
 <?php } else { ?>

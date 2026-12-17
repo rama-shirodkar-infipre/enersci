@@ -21,6 +21,11 @@
       <h3>Loading...</h3><small>Queued for retry</small>
     </article>
   </div>
+  <article class="panel padded notification-rules-panel">
+    <div class="panel-title"><div><h3>Workflow notification settings</h3><p>Choose which configured channels send for each event. Recipient targeting follows the workflow rules shown below.</p></div><button class="primary-small" id="saveNotificationRules" type="button">Save settings</button></div>
+    <div class="notification-provider-status" id="notificationProviderStatus">Loading channel availability...</div>
+    <div class="table-scroll notification-rules-scroll"><table class="notification-rules-table"><thead><tr><th>Module</th><th>Event / trigger</th><th>Who receives it</th><th>Channels</th><th>Enabled</th></tr></thead><tbody id="notificationRuleRows"><tr><td colspan="5">Loading notification settings...</td></tr></tbody></table></div>
+  </article>
   <div class="ops-grid">
     <article class="panel padded">
       <div class="panel-title">

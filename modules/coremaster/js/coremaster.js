@@ -624,6 +624,9 @@ jQuery(function ($) {
     if (field.rowArrayKey && Array.isArray(row[field.rowArrayKey])) {
       return row[field.rowArrayKey].map(function (item) { return item.id; });
     }
+    if (row.source_fields && Object.prototype.hasOwnProperty.call(row.source_fields, field.key)) {
+      return row.source_fields[field.key] !== null && row.source_fields[field.key] !== undefined ? row.source_fields[field.key] : '';
+    }
     return row[field.key] !== null && row[field.key] !== undefined ? row[field.key] : '';
   }
 
@@ -701,6 +704,7 @@ jQuery(function ($) {
     }).join('');
 
     $('#modalFields').html(html);
+    renderRecordTranslationFields(master, row);
     openModal();
 
     master.fields.forEach(function (field) {
@@ -719,6 +723,47 @@ jQuery(function ($) {
         });
       }
     });
+  }
+
+  function renderRecordTranslationFields(master, row) {
+    var supportedTypes = ['countries', 'regions', 'states', 'districts', 'specialties', 'service-tiers', 'service-modes', 'facility-types', 'facility-capabilities', 'medical-item-types', 'relationship-types', 'measurement-units', 'currencies', 'device-vendors', 'device-models', 'payment-providers', 'payment-methods', 'subscription-plans', 'emergency-trigger-types', 'emergency-urgency-levels', 'clinical-dispositions', 'cancellation-reasons', 'decline-reasons', 'field-document-types', 'application-decision-reasons', 'policy-types', 'data-rights-request-types', 'share-data-categories', 'support-categories', 'support-priorities', 'notification-categories', 'export-formats'];
+    if (supportedTypes.indexOf(master.resource) === -1) { $('#recordTranslationPanel').prop('hidden', true); return; }
+    var supported = ['name', 'summary', 'address'].filter(function (key) {
+      return master.fields.some(function (field) { return field.key === key; });
+    });
+    var panel = $('#recordTranslationPanel');
+    if (!supported.length) { panel.prop('hidden', true); return; }
+    panel.prop('hidden', false);
+    $('#recordTranslationFields').html(supported.map(function (field) {
+      return ['en', 'sv'].map(function (locale) {
+        var id = 'record_translation_' + locale + '_' + field;
+        return '<label for="' + id + '"><span>' + (locale === 'en' ? 'English' : 'Swedish') + ' · ' + esc(field) + '</span><input id="' + id + '" type="text" maxlength="20000" placeholder="Optional translation"></label>';
+      }).join('');
+    }).join(''));
+    if (!row || !master.resource) return;
+    apiRequest('GET', 'admin/content-translations/' + encodeURIComponent(master.resource) + '/' + row.id)
+      .done(function (response) {
+        var translations = response && response.data && response.data.translations || {};
+        supported.forEach(function (field) {
+          ['en', 'sv'].forEach(function (locale) {
+            $('#record_translation_' + locale + '_' + field).val(translations[locale] && translations[locale][field] || '');
+          });
+        });
+      });
+  }
+
+  function collectRecordTranslations() {
+    var result = {};
+    ['en', 'sv'].forEach(function (locale) {
+      var fields = {};
+      $('#recordTranslationFields input[id^="record_translation_' + locale + '_"]').each(function () {
+        var field = this.id.replace('record_translation_' + locale + '_', '');
+        var value = String($(this).val() || '').trim();
+        if (value !== '') fields[field] = value;
+      });
+      if (Object.keys(fields).length) result[locale] = fields;
+    });
+    return result;
   }
 
   function populateLookupSelect(field, selectedValue, isEdit) {
@@ -842,18 +887,28 @@ jQuery(function ($) {
     $('#saveMasterBtn').prop('disabled', true).text('Saving...');
 
     apiRequest(method, path, result.payload)
-      .done(function () {
+      .done(function (response) {
+        var recordId = state.editingRow ? state.editingRow.id : response && response.data && response.data.id;
+        var translations = collectRecordTranslations();
+        var saveTranslations = recordId && Object.keys(translations).length
+          ? apiRequest('PUT', 'admin/content-translations/' + encodeURIComponent(master.resource) + '/' + recordId, { translations: translations })
+          : $.Deferred().resolve().promise();
+        saveTranslations.done(function () {
         delete state.lookupCache[master.resource];
         closeModal();
         if (window.showToast) {
           window.showToast('Saved', master.singular + (isEdit ? ' updated.' : ' created.'));
         }
         loadList(state.page);
+        }).fail(function (xhr) {
+          $('#modalError').text('Record saved, but translations were not saved: ' + extractError(xhr)).addClass('show');
+        }).always(function () {
+          state.saving = false;
+          $('#saveMasterBtn').prop('disabled', false).text('Save');
+        });
       })
       .fail(function (xhr) {
         $('#modalError').text(extractError(xhr)).addClass('show');
-      })
-      .always(function () {
         state.saving = false;
         $('#saveMasterBtn').prop('disabled', false).text('Save');
       });

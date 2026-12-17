@@ -115,6 +115,11 @@
       <article><strong>Loading...</strong><span>Applications synchronised</span></article>
     </div>
     <div class="language-register" id="languageRegister"><p>Loading locales...</p></div>
+    <section class="translation-grid-card" data-no-i18n aria-labelledby="translationGridTitle">
+      <div class="translation-grid-head"><div><span class="eyebrow">MODULE TRANSLATIONS</span><h3 id="translationGridTitle">Translate interface text by module</h3><p>Each row is one field or label. Open modules to collect their form labels, then import scanned labels here.</p></div><div class="translation-grid-actions"><input id="translationGridSearch" type="search" placeholder="Search text or key"><select id="translationModuleFilter"><option value="">All modules</option></select><button type="button" class="secondary-btn" id="scanAllModulesTranslations">Scan all modules</button><button type="button" class="secondary-btn" id="importScannedTranslations">Import scanned labels</button><button type="button" class="primary-small" id="addTranslationRow">+ Add text</button></div></div>
+      <div class="translation-grid-scroll" id="translationGrid"><p>Loading translation entries...</p></div>
+      <div class="translation-grid-foot"><span id="translationGridStatus">Translations are saved and published per language.</span><button type="button" class="primary-small" id="saveTranslationGrid">Save changes</button></div>
+    </section>
     <div class="language-admin-note"><span data-icon="shield"></span>
       <div><strong>Controlled publishing workflow</strong>
         <p>Administrators publish translations when saving. Every published change is versioned and recorded in the audit history.</p>
